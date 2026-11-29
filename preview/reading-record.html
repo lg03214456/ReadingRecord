@@ -1,0 +1,765 @@
+<div id="reading-record-preview">
+  <style>
+    #reading-record-preview { color-scheme: light dark; font: 14px/1.5 "Segoe UI","Microsoft JhengHei",sans-serif; --paper:light-dark(#fff,#202b28); --panel:light-dark(#f3f6f4,#17201d); --rail:light-dark(#e7eeea,#141e1a); --ink:light-dark(#192722,#edf5f0); --dim:light-dark(#52635b,#b3c9be); --line:light-dark(#d4ded8,#40534a); --accent:light-dark(#205d48,#9bd9bc); --on-accent:light-dark(#fff,#142d22); --tint:light-dark(#dcefe5,#294638); color:var(--ink); }
+    #reading-record-preview * { box-sizing:border-box; }
+    #reading-record-preview .window { display:grid; grid-template-columns:156px minmax(0,1fr); background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    #reading-record-preview .rail { background:var(--rail); border-right:1px solid var(--line); padding:20px 12px; }
+    #reading-record-preview main { min-width:0; }
+    #reading-record-preview header { display:flex; align-items:center; gap:8px; padding:0 4px 20px; font-weight:600; }
+    #reading-record-preview header i { color:var(--accent); }
+    #reading-record-preview h1 { font-size:26px; margin:0; letter-spacing:.02em; }
+    #reading-record-preview h2 { font-size:16px; margin:0 0 14px; }
+    #reading-record-preview nav, #reading-record-preview .actions { display:flex; gap:7px; flex-wrap:wrap; }
+    #reading-record-preview nav { flex-direction:column; }
+    #reading-record-preview button, #reading-record-preview input, #reading-record-preview select, #reading-record-preview textarea { font:inherit; color:inherit; background:var(--paper); border:1px solid var(--line); border-radius:7px; padding:7px 10px; }
+    #reading-record-preview button { cursor:pointer; }
+    #reading-record-preview button:hover { background:var(--tint); color:var(--accent); }
+    #reading-record-preview nav button { display:flex; align-items:center; gap:7px; background:transparent; border-color:transparent; text-align:left; }
+    #reading-record-preview nav [aria-pressed=true] { background:var(--tint); color:var(--accent); font-weight:600; }
+    #reading-record-preview .primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+    #reading-record-preview .primary:hover { filter:brightness(.93); }
+    #reading-record-preview .layout { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:16px; padding:16px 20px 20px; align-items:start; }
+    #reading-record-preview .page-title { padding:18px 20px 0; }
+    #reading-record-preview .page-title p { margin:2px 0 0; color:var(--dim); }
+    #reading-record-preview .panel { padding:16px; background:var(--paper); border:1px solid var(--line); border-radius:12px; min-width:0; }
+    #reading-record-preview form, #reading-record-preview label { display:grid; gap:5px; min-width:0; }
+    #reading-record-preview form { gap:10px; }
+    #reading-record-preview input, #reading-record-preview select, #reading-record-preview textarea { width:100%; min-width:0; }
+    #reading-record-preview textarea { resize:vertical; }
+    #reading-record-preview .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    #reading-record-preview .table-wrap { overflow-x:auto; }
+    #reading-record-preview table { width:100%; border-collapse:collapse; margin-top:8px; }
+    #reading-record-preview th, #reading-record-preview td { padding:9px 6px; border-bottom:1px solid var(--line); text-align:left; overflow-wrap:anywhere; }
+    #reading-record-preview thead { background:var(--panel); color:var(--dim); }
+    #reading-record-preview td button { padding:3px 7px; }
+    #reading-record-preview th:last-child, #reading-record-preview td:last-child { white-space:nowrap; }
+    #reading-record-preview footer { padding:9px 18px; border-top:1px solid var(--line); color:var(--dim); }
+    #reading-record-preview footer span { color:var(--accent); }
+    #reading-record-preview .log-layout { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
+    #reading-record-preview .log-editor { overflow:hidden; padding:0; }
+    #reading-record-preview .log-heading { display:flex; align-items:center; gap:10px; padding:15px 18px; border-bottom:1px solid var(--line); }
+    #reading-record-preview .log-heading .editor-icon { display:grid; place-items:center; width:34px; height:34px; flex:none; border-radius:9px; background:var(--tint); color:var(--accent); }
+    #reading-record-preview .log-heading h2 { margin:0; }
+    #reading-record-preview .log-editor form { padding:16px 18px 0; gap:14px; }
+    #reading-record-preview .log-editor fieldset { display:grid; gap:9px; min-width:0; margin:0; padding:0; border:0; }
+    #reading-record-preview .log-editor legend { margin-bottom:7px; padding:0; font-weight:600; }
+    #reading-record-preview .log-editor .time-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    #reading-record-preview .time-field { display:grid; gap:6px; }
+    #reading-record-preview .time-field button { justify-self:start; padding:4px 8px; }
+    #reading-record-preview .time-summary { background:var(--panel); border-radius:7px; padding:7px 10px; color:var(--dim); }
+    #reading-record-preview .time-summary output { color:var(--accent); font-weight:600; }
+    #reading-record-preview .log-editor .book-field { gap:5px; }
+    #reading-record-preview .log-editor .book-field select { background:var(--panel); }
+    #reading-record-preview .field-note { color:var(--dim); font-size:12px; margin:0; }
+    #reading-record-preview .log-editor .page-count { justify-self:start; color:var(--accent); }
+    #reading-record-preview .log-editor .log-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin:0 -18px; padding:11px 18px; background:var(--panel); border-top:1px solid var(--line); }
+    #reading-record-preview .log-error { color:light-dark(#a02223,#ffb2b3); margin:0; }
+    #reading-record-preview .timeline { padding:16px 20px 20px; }
+    #reading-record-preview .timeline-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+    #reading-record-preview .timeline-top h2 { margin:0; }
+    #reading-record-preview .timeline-top { gap:10px 16px; }
+    #reading-record-preview .period-tools, #reading-record-preview .view-switch { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    #reading-record-preview .period-tools input { width:auto; max-width:100%; }
+    #reading-record-preview .view-switch { margin-bottom:13px; }
+    #reading-record-preview .view-switch [aria-pressed=true] { background:var(--tint); color:var(--accent); border-color:var(--accent); font-weight:600; }
+    #reading-record-preview .timeline .month-grid th:first-child { width:auto; }
+    #reading-record-preview .timeline .month-grid :is(th,td) { padding:3px; text-align:center; }
+    #reading-record-preview .month-day { display:grid; grid-template-rows:auto 1fr; justify-items:center; gap:2px; width:100%; min-height:47px; padding:3px 1px; border-color:transparent; font-variant-numeric:tabular-nums; }
+    #reading-record-preview .month-day .day-duration { color:var(--accent); font-size:12px; font-weight:600; }
+    #reading-record-preview .month-day.has-reading { background:var(--tint); }
+    #reading-record-preview .month-day[aria-current=date] { border-color:var(--accent); }
+    #reading-record-preview .month-day[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+    #reading-record-preview .month-day[aria-pressed=true] .day-duration { color:inherit; }
+    #reading-record-preview .day-summary { margin:10px 0 0; padding:9px 12px; border-radius:7px; background:var(--panel); }
+    #reading-record-preview .day-summary p { margin:0; overflow-wrap:anywhere; }
+    #reading-record-preview .day-summary p + p { margin-top:4px; }
+    #reading-record-preview .timeline table { table-layout:fixed; font-variant-numeric:tabular-nums; }
+    #reading-record-preview .timeline th:first-child { width:26%; }
+    #reading-record-preview .timeline :is(th,td):not(:first-child) { text-align:center; padding-inline:2px; white-space:normal; }
+    #reading-record-preview .timeline tbody th { font-weight:500; }
+    #reading-record-preview .timeline .session { display:inline-grid; place-items:center; width:100%; min-height:34px; padding:3px 0; background:var(--tint); border-color:transparent; color:var(--accent); font-weight:600; }
+    #reading-record-preview .timeline .session[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+    #reading-record-preview .timeline .weekday { display:block; }
+    #reading-record-preview .timeline .calendar-date { display:block; font-size:12px; font-weight:400; }
+    #reading-record-preview .timeline .chart-detail { margin:10px 0 0; color:var(--dim); }
+    #reading-record-preview .timeline .today { color:var(--accent); }
+    #reading-record-preview .timeline .empty-week td { text-align:center; color:var(--dim); }
+    #reading-record-preview .book-progress { margin-top:16px; }
+    #reading-record-preview .completion-count { color:var(--accent); background:var(--tint); padding:5px 10px; border-radius:7px; font-variant-numeric:tabular-nums; }
+    #reading-record-preview .book-progress table { font-variant-numeric:tabular-nums; }
+    #reading-record-preview .book-progress thead th:first-child { width:34%; }
+    #reading-record-preview .book-progress thead th:nth-child(2) { width:23%; }
+    #reading-record-preview .book-progress thead th:last-child { width:20%; }
+    #reading-record-preview .book-progress tbody th { font-weight:500; }
+    #reading-record-preview .book-progress td:nth-child(3) { padding-inline:6px; }
+    #reading-record-preview .book-progress progress { margin:4px auto 0; }
+    #reading-record-preview .finished-book { color:var(--accent); font-weight:600; }
+    #reading-record-preview .stats-page { display:grid; gap:15px; padding:16px 20px 20px; }
+    #reading-record-preview .stats-controls { display:flex; justify-content:space-between; gap:8px 16px; flex-wrap:wrap; }
+    #reading-record-preview .stats-controls .view-switch { margin:0; }
+    #reading-record-preview .stats-summary { display:flex; flex-wrap:wrap; gap:6px 18px; padding:11px 0 8px; font-variant-numeric:tabular-nums; }
+    #reading-record-preview .stats-summary strong { color:var(--accent); }
+    #reading-record-preview .level-panel { display:grid; gap:7px; }
+    #reading-record-preview .level-panel h2, #reading-record-preview .level-panel p { margin:0; }
+    #reading-record-preview .level-panel summary { cursor:pointer; }
+    #reading-record-preview .level-panel ul { margin:5px 0 0; padding-inline-start:22px; }
+    #reading-record-preview progress { display:block; appearance:none; width:100%; height:7px; border:0; border-radius:8px; overflow:hidden; background:var(--tint); color:var(--accent); }
+    #reading-record-preview progress::-webkit-progress-bar { background:var(--tint); }
+    #reading-record-preview progress::-webkit-progress-value { background:var(--accent); border-radius:8px; }
+    #reading-record-preview [hidden] { display:none; }
+    @media(max-width:820px) { #reading-record-preview .window { grid-template-columns:1fr; } #reading-record-preview .rail { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; border-right:0; border-bottom:1px solid var(--line); padding:10px 16px; } #reading-record-preview header { padding:0; } #reading-record-preview nav { flex-direction:row; } }
+    @media(max-width:700px) { #reading-record-preview .layout { grid-template-columns:1fr; padding:12px 14px; } #reading-record-preview .page-title { padding:14px 14px 0; } }
+    @media(max-width:390px) { #reading-record-preview .timeline { padding:12px 8px; } #reading-record-preview .timeline .panel { padding:10px 6px; } #reading-record-preview .timeline .calendar-date { font-size:11px; } }
+  </style>
+  <div class="window">
+    <aside class="rail">
+      <header><i data-lucide="book-open" aria-hidden="true"></i>閱讀筆記</header>
+      <nav aria-label="畫面切換">
+        <button type="button" data-view="books" aria-pressed="false"><i data-lucide="library" aria-hidden="true"></i>書庫</button>
+        <button type="button" data-view="logs" aria-pressed="false"><i data-lucide="notebook-pen" aria-hidden="true"></i>閱讀紀錄</button>
+        <button type="button" data-view="chart" aria-pressed="false"><i data-lucide="calendar-days" aria-hidden="true"></i>閱讀時間軸</button>
+        <button type="button" data-view="stats" aria-pressed="true"><i data-lucide="chart-line" aria-hidden="true"></i>閱讀統計</button>
+      </nav>
+    </aside>
+    <main>
+    <div class="page-title" data-title="books" hidden><h1>書庫</h1><p>先加入書籍，閱讀時就能直接選取。</p></div>
+    <div class="page-title" data-title="logs" hidden><h1>閱讀紀錄</h1></div>
+    <div class="page-title" data-title="chart" hidden><h1>閱讀時間軸</h1></div>
+    <div class="page-title" data-title="stats"><h1>閱讀統計</h1></div>
+    <section class="layout" data-section="books" aria-label="書庫" hidden>
+      <div class="panel">
+        <h2 data-heading="books">新增書籍</h2>
+        <form data-form="books">
+          <label>書名（必填）<input name="title" required maxlength="120"></label>
+          <label>作者<input name="author" maxlength="120"></label>
+          <div class="pair">
+            <label>分類<input name="category" maxlength="40"></label>
+            <label>總頁數<input name="pages" type="number" min="1"></label>
+          </div>
+          <label>ISBN<input name="isbn" maxlength="20"></label>
+          <div class="actions"><button class="primary" type="submit">儲存書籍</button><button type="button" data-cancel="books" hidden>取消編輯</button></div>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>書籍清單</h2>
+        <input data-search="books" type="search" aria-label="搜尋書名或作者" placeholder="搜尋書名或作者">
+        <div class="table-wrap"><table><thead><tr><th>書名</th><th>作者</th><th>總頁數</th><th>操作</th></tr></thead><tbody data-rows="books"></tbody></table></div>
+      </div>
+    </section>
+    <section class="layout log-layout" data-section="logs" aria-label="閱讀紀錄" hidden>
+      <div class="panel log-editor">
+        <div class="log-heading">
+          <span class="editor-icon"><i data-lucide="notebook-pen" aria-hidden="true"></i></span>
+          <h2 data-heading="logs">新增閱讀紀錄</h2>
+        </div>
+        <form data-form="logs">
+          <fieldset>
+            <legend>這次讀哪一本</legend>
+            <label class="book-field">書籍（必填）<select name="book" aria-describedby="rr-book-detail" required></select></label>
+            <p class="field-note" id="rr-book-detail" aria-live="polite">從書庫選擇一本書</p>
+            <label>閱讀日期（必填）<input name="date" type="date" required></label>
+          </fieldset>
+          <fieldset>
+            <legend>閱讀進度 <span class="field-note">可選填</span></legend>
+            <div class="pair progress-fields">
+              <label>起始頁<input id="rr-start" name="start" type="number" min="1" placeholder="例如 12"></label>
+              <label>結束頁<input id="rr-end" name="end" type="number" min="1" placeholder="例如 28"></label>
+            </div>
+            <p class="field-note" data-resume-note hidden></p>
+            <output class="field-note page-count" for="rr-start rr-end" hidden></output>
+          </fieldset>
+          <fieldset>
+            <legend>閱讀時間 <span class="field-note">可選填</span></legend>
+            <div class="time-fields">
+              <div class="time-field">
+                <label>開始時間<input id="rr-start-time" name="started" type="time"></label>
+                <button type="button" data-set-time="started">現在開始</button>
+              </div>
+              <div class="time-field">
+                <label>結束時間<input id="rr-end-time" name="finished" type="time"></label>
+                <button type="button" data-set-time="finished">現在結束</button>
+              </div>
+            </div>
+            <div class="time-summary">閱讀時長　<output data-duration for="rr-start-time rr-end-time">—</output></div>
+          </fieldset>
+          <label>心得 <textarea name="notes" rows="3" placeholder="記下一句想留下的想法"></textarea></label>
+          <p class="log-error" role="alert" hidden></p>
+          <div class="log-actions"><button type="button" data-cancel="logs" hidden>取消編輯</button><button class="primary" type="submit">儲存紀錄</button></div>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>最近紀錄</h2>
+        <input data-search="logs" type="search" aria-label="依書名搜尋紀錄" placeholder="依書名搜尋">
+        <div class="table-wrap"><table><thead><tr><th>日期</th><th>書名</th><th>頁碼</th><th>分鐘</th><th>操作</th></tr></thead><tbody data-rows="logs"></tbody></table></div>
+      </div>
+    </section>
+    <section class="timeline" data-section="chart" aria-label="閱讀時間軸" hidden>
+      <div class="panel">
+        <div class="view-switch" role="group" aria-label="時間軸檢視">
+          <button type="button" data-chart-view="month" aria-pressed="true">月曆</button>
+          <button type="button" data-chart-view="week" aria-pressed="false">每週依書</button>
+        </div>
+        <div class="timeline-top">
+          <h2 data-period-label aria-live="polite"></h2>
+          <div class="period-tools">
+            <button type="button" data-period-step="-1" aria-label="上個月">‹</button>
+            <input type="month" data-period-picker aria-label="跳到指定月份">
+            <button type="button" data-period-step="1" aria-label="下個月">›</button>
+            <button type="button" data-period-today>今天</button>
+          </div>
+        </div>
+        <div data-chart-panel="month">
+          <table class="month-grid" aria-label="每天的總閱讀時間" aria-describedby="rr-month-unit">
+            <thead><tr><th scope="col">一</th><th scope="col">二</th><th scope="col">三</th><th scope="col">四</th><th scope="col">五</th><th scope="col">六</th><th scope="col">日</th></tr></thead>
+            <tbody data-month-days></tbody>
+          </table>
+          <p class="chart-detail" id="rr-month-unit">分鐘數為當天合計。● 表示有閱讀紀錄，未填時間。</p>
+          <div class="day-summary" data-day-summary aria-live="polite"></div>
+        </div>
+        <div data-chart-panel="week" hidden>
+          <table aria-label="每本書每日的閱讀分鐘" aria-describedby="rr-chart-unit">
+            <thead><tr data-chart-days></tr></thead>
+            <tbody data-chart-books></tbody>
+          </table>
+          <p class="chart-detail" id="rr-chart-unit">格內數字為閱讀分鐘，● 表示有閱讀紀錄，未填時間。</p>
+          <p class="chart-detail" data-chart-detail aria-live="polite" hidden></p>
+        </div>
+      </div>
+      <div class="panel book-progress">
+        <div class="timeline-top">
+          <h2>書籍進度表</h2>
+          <output class="completion-count" data-completed-books aria-live="polite"></output>
+        </div>
+        <table aria-label="書庫中的每本書閱讀進度">
+          <thead><tr><th scope="col">書名</th><th scope="col">最遠頁碼／總頁數</th><th scope="col">進度</th><th scope="col">狀態</th></tr></thead>
+          <tbody data-book-progress></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="stats-page" data-section="stats" aria-label="閱讀統計">
+      <div class="panel" id="rr-learning-trend" data-viz-composition>
+        <div class="stats-controls">
+          <div class="view-switch" role="group" aria-label="統計期間">
+            <button type="button" data-stat-period="week" aria-pressed="false">本週</button>
+            <button type="button" data-stat-period="month" aria-pressed="true">本月</button>
+          </div>
+          <div class="view-switch" role="group" aria-label="曲線類型">
+            <button type="button" data-stat-metric="cumulative" aria-pressed="true">累積分鐘</button>
+            <button type="button" data-stat-metric="daily" aria-pressed="false">每日分鐘</button>
+          </div>
+        </div>
+        <div class="stats-summary" aria-live="polite">
+          <span data-stat-range></span>
+          <strong data-stat-total></strong>
+          <span data-stat-days></span>
+        </div>
+        <div data-viz-container></div>
+        <p class="field-note">曲線只累計有填寫時間的紀錄。</p>
+        <script type="application/json" data-viz-chart>
+          {
+            "id": "rr-learning-minutes",
+            "title": "閱讀時間曲線",
+            "showHeader": false,
+            "height": 230,
+            "spec": { "type": "line", "x": "日期", "y": "分鐘", "yLabel": "分鐘", "startAtZero": true },
+            "columns": ["日期", "分鐘"],
+            "rows": []
+          }
+        </script>
+      </div>
+      <div class="panel level-panel">
+        <h2>閱讀等級</h2>
+        <p><strong data-level-name></strong> <span data-level-total></span></p>
+        <progress data-level-bar aria-label="距離下一等級的進度"></progress>
+        <p data-level-next class="field-note"></p>
+        <details>
+          <summary>累積時數門檻</summary>
+          <ul>
+            <li>Lv.1 起步 · 0 小時</li>
+            <li>Lv.2 養成 · 1 小時</li>
+            <li>Lv.3 穩定 · 5 小時</li>
+            <li>Lv.4 深耕 · 15 小時</li>
+            <li>Lv.5 持續精進 · 30 小時</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+    <footer>示範資料 <span role="status"></span></footer>
+    </main>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('reading-record-preview');
+  const find = (attribute, key) => root.querySelector('[data-' + attribute + '="' + key + '"]');
+  const books = [{id:'b1',title:'山徑散步',author:'林雨晴',category:'散文',pages:'192',isbn:''},
+    {id:'b2',title:'日常植物筆記',author:'陳知和',category:'自然',pages:'256',isbn:''},
+    {id:'b3',title:'城市裡的慢步調',author:'周雅禾',category:'散文',pages:'112',isbn:''}];
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const demoLastWeek = weekDates(today,-1);
+  const demoThisWeek = weekDates(today,0).filter(day => day <= today);
+  const demoDays = [...demoLastWeek,...demoThisWeek].slice(-3);
+  const logs = [
+    {id:'r1',book:'b1',date:demoDays[1],start:'12',end:'28',started:'20:00',finished:'20:25',minutes:'25',notes:'記下林間步道的描寫。'},
+    {id:'r2',book:'b1',date:demoDays[2],start:'28',end:'45',started:'17:00',finished:'17:30',minutes:'30',notes:''},
+    {id:'r3',book:'b2',date:demoDays[0],start:'1',end:'10',started:'19:00',finished:'19:15',minutes:'15',notes:''},
+    {id:'r4',book:'b2',date:demoDays[2],start:'10',end:'16',started:'',finished:'',minutes:'',notes:''},
+    {id:'r5',book:'b3',date:demoDays[0],start:'89',end:'112',started:'18:00',finished:'18:20',minutes:'20',notes:''}
+  ];
+  const records = {books, logs};
+  const names = {books:'書籍',logs:'閱讀紀錄'};
+  const editing = {};
+  const logForm = find('form','logs');
+  const picker = logForm.elements.namedItem('book');
+  const start = logForm.elements.namedItem('start');
+  const end = logForm.elements.namedItem('end');
+  const dateField = logForm.elements.namedItem('date');
+  const started = logForm.elements.namedItem('started');
+  const finished = logForm.elements.namedItem('finished');
+  const progress = logForm.querySelector('.page-count');
+  const durationOutput = logForm.querySelector('[data-duration]');
+  const resumeNote = logForm.querySelector('[data-resume-note]');
+  const bookDetail = root.querySelector('#rr-book-detail');
+  const logError = logForm.querySelector('[role="alert"]');
+  let serial = 5;
+  let chartView = 'month';
+  let chartAnchor = today;
+  let statPeriod = 'month';
+  let statMetric = 'cumulative';
+  let suggestedStart = '';
+  const status = root.querySelector('[role="status"]');
+  function weekDates(iso, offset) {
+    const date = new Date(iso + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7) + offset * 7);
+    return Array.from({length:7}, (_, day) => {
+      const next = new Date(date);
+      next.setUTCDate(date.getUTCDate() + day);
+      return next.toISOString().slice(0,10);
+    });
+  }
+  function chartDate(iso) {
+    return Number(iso.slice(5,7)) + '/' + Number(iso.slice(8,10));
+  }
+  function shiftedDate(iso, days) {
+    const date = new Date(iso + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0,10);
+  }
+  function monthDates(iso) {
+    const first = iso.slice(0,7) + '-01';
+    const last = new Date(first + 'T00:00:00Z');
+    last.setUTCMonth(last.getUTCMonth() + 1,0);
+    const start = weekDates(first,0)[0];
+    const end = weekDates(last.toISOString().slice(0,10),0)[6];
+    const dates = [];
+    for (let day = start; day <= end; day = shiftedDate(day,1)) dates.push(day);
+    return dates;
+  }
+  function sessionTime(sessions) {
+    const timed = sessions.filter(item => item.minutes !== '');
+    const minutes = timed.reduce((sum,item) => sum + Number(item.minutes),0);
+    const description = timed.length ? minutes + ' 分鐘' + (timed.length < sessions.length ? '（部分未填時間）' : '') : '未填時間';
+    return {mark:timed.length ? String(minutes) : '●',description};
+  }
+  const levelThresholds = [0,60,300,900,1800];
+  const levelNames = ['起步','養成','穩定','深耕','持續精進'];
+  function learningStats(records, period, throughDate) {
+    const first = period === 'week' ? weekDates(throughDate,0)[0] : throughDate.slice(0,7) + '-01';
+    const totals = new Map();
+    let minutesAll = 0;
+    for (const item of records) {
+      if (item.date > throughDate) continue;
+      const minutes = Number(item.minutes) || 0;
+      minutesAll += minutes;
+      if (item.date >= first) totals.set(item.date, (totals.get(item.date) ?? 0) + minutes);
+    }
+    let running = 0;
+    const series = [];
+    for (let day = first; day <= throughDate; day = shiftedDate(day,1)) {
+      const daily = totals.get(day) ?? 0;
+      running += daily;
+      series.push({day,daily,cumulative:running});
+    }
+    const level = levelThresholds.findLastIndex(limit => minutesAll >= limit);
+    return {first,throughDate,readingDays:totals.size,minutes:running,minutesAll,series,level};
+  }
+  function renderStats() {
+    const stats = learningStats(logs,statPeriod,today);
+    const chartRoot = root.querySelector('#rr-learning-trend');
+    const template = JSON.parse(chartRoot.querySelector('[data-viz-chart]').textContent);
+    const metric = statMetric === 'daily' ? '每日閱讀分鐘' : '累積閱讀分鐘';
+    root.querySelector('[data-stat-range]').textContent = chartDate(stats.first) + ' – ' + chartDate(today);
+    root.querySelector('[data-stat-total]').textContent = '共 ' + stats.minutes + ' 分鐘';
+    root.querySelector('[data-stat-days]').textContent = '閱讀 ' + stats.readingDays + ' 天';
+    for (const button of root.querySelectorAll('[data-stat-period]'))
+      button.setAttribute('aria-pressed',String(button.dataset.statPeriod === statPeriod));
+    for (const button of root.querySelectorAll('[data-stat-metric]'))
+      button.setAttribute('aria-pressed',String(button.dataset.statMetric === statMetric));
+    const next = levelThresholds[stats.level + 1];
+    const base = levelThresholds[stats.level];
+    const bar = root.querySelector('[data-level-bar]');
+    bar.hidden = next === undefined;
+    if (next !== undefined) {
+      bar.max = next - base;
+      bar.value = stats.minutesAll - base;
+    }
+    root.querySelector('[data-level-name]').textContent = 'Lv.' + (stats.level + 1) + ' ' + levelNames[stats.level];
+    root.querySelector('[data-level-total]').textContent = ' · 歷來累積 ' + stats.minutesAll + ' 分鐘';
+    root.querySelector('[data-level-next]').textContent = next === undefined ? '已達最高等級。' :
+      '距離 Lv.' + (stats.level + 2) + ' 還差 ' + (next - stats.minutesAll) + ' 分鐘';
+    const config = {
+      ...template,
+      title:metric + '曲線',
+      spec:{...template.spec,yLabel:metric},
+      rows:stats.series.map(item => [chartDate(item.day),item[statMetric]])
+    };
+    chartRoot.readingChartConfig = config;
+    chartRoot.dispatchEvent(new Event('rr-reading-chart-update'));
+  }
+  function renderSelectedDay() {
+    const detail = root.querySelector('[data-day-summary]');
+    const entries = logs.filter(entry => entry.date === chartAnchor);
+    const heading = document.createElement('p');
+    heading.textContent = chartDate(chartAnchor) + (entries.length ? ' · ' + entries.length + ' 筆閱讀紀錄' : ' · 當天沒有閱讀紀錄');
+    detail.replaceChildren(heading);
+    for (const book of books) {
+      const sessions = entries.filter(entry => entry.book === book.id);
+      if (!sessions.length) continue;
+      const item = document.createElement('p');
+      item.textContent = book.title + ' · ' + sessionTime(sessions).description;
+      detail.append(item);
+    }
+  }
+  function renderMonth() {
+    const month = chartAnchor.slice(0,7);
+    const body = root.querySelector('[data-month-days]');
+    body.replaceChildren();
+    const dates = monthDates(chartAnchor);
+    for (let index = 0; index < dates.length; index += 7) {
+      const row = body.insertRow();
+      for (const date of dates.slice(index,index + 7)) {
+        const cell = row.insertCell();
+        if (!date.startsWith(month + '-')) continue;
+        const sessions = logs.filter(entry => entry.date === date);
+        const time = sessionTime(sessions);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'month-day' + (sessions.length ? ' has-reading' : '');
+        button.dataset.date = date;
+        button.setAttribute('aria-pressed',String(date === chartAnchor));
+        button.setAttribute('aria-label',date + (sessions.length ? ' · ' + time.description : ' · 無閱讀紀錄'));
+        if (date === today) button.setAttribute('aria-current','date');
+        const dayNumber = document.createElement('span');
+        dayNumber.textContent = Number(date.slice(8));
+        const duration = document.createElement('span');
+        duration.className = 'day-duration';
+        duration.textContent = sessions.length ? time.mark : '';
+        button.append(dayNumber,duration);
+        button.addEventListener('click', () => {
+          chartAnchor = date;
+          for (const day of body.querySelectorAll('button')) day.setAttribute('aria-pressed',String(day === button));
+          renderSelectedDay();
+        });
+        cell.append(button);
+      }
+    }
+    renderSelectedDay();
+  }
+  function lastPage(bookId, throughDate) {
+    let latest;
+    for (const entry of logs) {
+      if (entry.book !== bookId || !entry.end || (throughDate && entry.date > throughDate)) continue;
+      if (!latest || entry.date >= latest.date) latest = entry;
+    }
+    return latest ? Number(latest.end) : null;
+  }
+  function minutesBetween(from, to) {
+    if (!from || !to) return null;
+    const toMinutes = time => {
+      const [hours, minutes] = time.split(':').map(Number);
+      return hours * 60 + minutes;
+    };
+    return (toMinutes(to) - toMinutes(from) + 1440) % 1440;
+  }
+  function suggestStart(force) {
+    if (editing.logs) return;
+    const previous = lastPage(picker.value,dateField.value);
+    const suggestion = previous === null ? '' : String(previous);
+    if (force || start.value === suggestedStart) start.value = suggestion;
+    suggestedStart = suggestion;
+  }
+  function progressFor(book) {
+    const page = logs.filter(entry => entry.book === book.id && entry.end)
+      .reduce((furthest,entry) => Math.max(furthest,Number(entry.end)),0);
+    const total = Number(book.pages);
+    const complete = total > 0 && page >= total;
+    const percent = total > 0 ? Math.min(100,Math.floor(page / total * 100)) : null;
+    const status = complete ? '已完成' : page > 0 ? '閱讀中' : '無頁碼紀錄';
+    return {page,total,complete,percent,status};
+  }
+  function renderBookProgress() {
+    const container = root.querySelector('[data-book-progress]');
+    container.replaceChildren();
+    let completed = 0;
+    for (const book of books) {
+      const {page,total,complete,percent,status} = progressFor(book);
+      if (complete) completed += 1;
+      const row = container.insertRow();
+      const title = document.createElement('th');
+      title.scope = 'row';
+      title.textContent = book.title;
+      row.append(title);
+      row.insertCell().textContent = (page || '—') + ' / ' + (total || '—');
+      const progressCell = row.insertCell();
+      progressCell.textContent = percent === null ? '—' : percent + '%';
+      if (percent !== null) {
+        const bar = document.createElement('progress');
+        bar.max = total;
+        bar.value = Math.min(page,total);
+        bar.setAttribute('aria-label',book.title + '閱讀進度');
+        progressCell.append(bar);
+      }
+      const state = row.insertCell();
+      state.textContent = status;
+      if (complete) state.className = 'finished-book';
+    }
+    root.querySelector('[data-completed-books]').textContent = '累計完成 ' + completed + ' 本';
+  }
+  function renderChart() {
+    const isMonth = chartView === 'month';
+    const picker = root.querySelector('[data-period-picker]');
+    picker.type = isMonth ? 'month' : 'date';
+    picker.value = isMonth ? chartAnchor.slice(0,7) : chartAnchor;
+    picker.setAttribute('aria-label',isMonth ? '跳到指定月份' : '跳到指定日期');
+    for (const button of root.querySelectorAll('[data-period-step]')) {
+      const previous = Number(button.dataset.periodStep) < 0;
+      button.setAttribute('aria-label',isMonth ? (previous ? '上個月' : '下個月') : (previous ? '上一週' : '下一週'));
+    }
+    for (const view of ['month','week']) {
+      find('chart-view',view).setAttribute('aria-pressed',String(view === chartView));
+      find('chart-panel',view).hidden = view !== chartView;
+    }
+    const heading = root.querySelector('[data-period-label]');
+    if (isMonth) {
+      heading.textContent = chartAnchor.slice(0,4) + ' 年 ' + Number(chartAnchor.slice(5,7)) + ' 月';
+      renderMonth();
+      return;
+    }
+    const days = weekDates(chartAnchor,0);
+    const header = root.querySelector('[data-chart-days]');
+    const body = root.querySelector('[data-chart-books]');
+    const detail = root.querySelector('[data-chart-detail]');
+    const year = days[0].slice(0,4);
+    const endYear = days[6].slice(0,4);
+    heading.textContent = year + ' 年 ' + chartDate(days[0]) + ' – ' + (year === endYear ? '' : endYear + ' 年 ') + chartDate(days[6]);
+    detail.hidden = true;
+    header.replaceChildren();
+    body.replaceChildren();
+    function addHeading(row, label, scope) {
+      const cell = document.createElement('th');
+      cell.scope = scope;
+      cell.textContent = label;
+      row.append(cell);
+      return cell;
+    }
+    addHeading(header,'書籍','col');
+    for (const [index,date] of days.entries()) {
+      const cell = addHeading(header,'','col');
+      if (date === today) { cell.classList.add('today'); cell.setAttribute('aria-current','date'); }
+      const weekday = document.createElement('span');
+      weekday.className = 'weekday';
+      weekday.textContent = '一二三四五六日'[index];
+      const shortDate = document.createElement('span');
+      shortDate.className = 'calendar-date';
+      shortDate.textContent = chartDate(date);
+      cell.append(weekday,shortDate);
+    }
+    const weeklyLogs = logs.filter(item => item.date >= days[0] && item.date <= days[6]);
+    for (const book of books.filter(item => weeklyLogs.some(log => log.book === item.id))) {
+      const row = body.insertRow();
+      addHeading(row,book.title,'row');
+      for (const day of days) {
+        const cell = row.insertCell();
+        const sessions = weeklyLogs.filter(item => item.book === book.id && item.date === day);
+        if (!sessions.length) continue;
+        const time = sessionTime(sessions);
+        const label = day + ' · ' + book.title + ' · ' + sessions.length + ' 筆 · ' + time.description;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'session';
+        button.textContent = time.mark;
+        button.setAttribute('aria-label',label);
+        button.setAttribute('aria-pressed','false');
+        button.addEventListener('click', () => {
+          for (const item of body.querySelectorAll('button')) item.setAttribute('aria-pressed',String(item === button));
+          detail.textContent = label;
+          detail.hidden = false;
+        });
+        cell.append(button);
+      }
+    }
+    if (!body.rows.length) {
+      const row = body.insertRow();
+      row.className = 'empty-week';
+      const cell = row.insertCell();
+      cell.colSpan = 8;
+      cell.textContent = '這一週沒有閱讀紀錄';
+    }
+  }
+  function updateLogDetails() {
+    const book = books.find(item => item.id === picker.value);
+    const details = book ? [book.author, book.pages ? '全書 ' + book.pages + ' 頁' : ''].filter(Boolean) : [];
+    bookDetail.textContent = book ? details.join(' · ') : '從書庫選擇一本書';
+    bookDetail.hidden = Boolean(book && !details.length);
+    const first = start.valueAsNumber;
+    const last = end.valueAsNumber;
+    progress.hidden = !Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first;
+    progress.textContent = progress.hidden ? '' : '頁碼範圍共 ' + (last - first + 1) + ' 頁';
+    const previous = lastPage(picker.value,dateField.value);
+    resumeNote.hidden = Boolean(editing.logs) || previous === null;
+    resumeNote.textContent = resumeNote.hidden ? '' : '上次停在第 ' + previous + ' 頁';
+    const duration = minutesBetween(started.value,finished.value);
+    durationOutput.textContent = duration === null ? '—' : duration + ' 分鐘' + (finished.value < started.value ? '（結束時間為隔日）' : '');
+  }
+  function render() {
+    const selected = picker.value;
+    picker.replaceChildren(new Option('請選擇書籍',''), ...books.map(book => new Option(book.title + (book.author ? ' ／ ' + book.author : ''),book.id)));
+    if (books.some(book => book.id === selected)) picker.value = selected;
+    updateLogDetails();
+    for (const key of ['books','logs']) {
+      const body = find('rows',key);
+      const term = find('search',key).value.trim().toLowerCase();
+      body.replaceChildren();
+      const data = key === 'books' ? books : [...logs].sort((a,b) => b.date.localeCompare(a.date));
+      for (const item of data) {
+        const book = key === 'books' ? item : books.find(entry => entry.id === item.book);
+        if (!(book.title + (key === 'books' ? ' ' + book.author : '')).toLowerCase().includes(term)) continue;
+        const row = body.insertRow();
+        const pages = item.start && item.end ? item.start + '–' + item.end : item.start || item.end || '—';
+        const fields = key === 'books' ? [book.title, book.author || '—', book.pages || '—'] : [item.date, book.title, pages, item.minutes || '—'];
+        for (const value of fields) row.insertCell().textContent = value;
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.textContent = '編輯';
+        edit.setAttribute('aria-label','編輯 ' + book.title + (key === 'logs' ? ' ' + item.date : ''));
+        edit.addEventListener('click',() => editItem(key,item));
+        row.insertCell().append(edit);
+      }
+      if (!body.rows.length) {
+        const empty = body.insertRow().insertCell();
+        empty.colSpan = key === 'books' ? 4 : 5;
+        empty.textContent = '沒有符合的資料';
+      }
+    }
+    renderChart();
+    renderBookProgress();
+    renderStats();
+  }
+  function editItem(key,item) {
+    const form = find('form',key);
+    editing[key] = item && item.id;
+    form.reset();
+    if (key === 'logs') form.elements.namedItem('date').value = today;
+    for (const control of form.elements) {
+      if (item && control.name && control.name in item) control.value = item[control.name];
+    }
+    find('heading',key).textContent = (item ? '編輯' : '新增') + names[key];
+    find('cancel',key).hidden = !item;
+    if (key === 'logs') { suggestedStart = ''; logError.hidden = true; updateLogDetails(); }
+    if (item) form.querySelector('input,select').focus();
+  }
+  const views = ['books','logs','chart','stats'];
+  for (const key of views) {
+    find('view',key).addEventListener('click',() => {
+      for (const view of views) {
+        find('view',view).setAttribute('aria-pressed',String(view === key));
+        find('section',view).hidden = view !== key;
+        find('title',view).hidden = view !== key;
+      }
+      if (key === 'stats') renderStats();
+    });
+  }
+  for (const button of root.querySelectorAll('[data-stat-period]'))
+    button.addEventListener('click',() => { statPeriod = button.dataset.statPeriod; renderStats(); });
+  for (const button of root.querySelectorAll('[data-stat-metric]'))
+    button.addEventListener('click',() => { statMetric = button.dataset.statMetric; renderStats(); });
+  for (const button of root.querySelectorAll('[data-chart-view]')) {
+    button.addEventListener('click',() => { chartView = button.dataset.chartView; renderChart(); });
+  }
+  for (const button of root.querySelectorAll('[data-period-step]')) {
+    button.addEventListener('click',() => {
+      const step = Number(button.dataset.periodStep);
+      if (chartView === 'week') chartAnchor = shiftedDate(chartAnchor,step * 7);
+      else {
+        const month = new Date(chartAnchor.slice(0,7) + '-01T00:00:00Z');
+        month.setUTCMonth(month.getUTCMonth() + step);
+        chartAnchor = month.toISOString().slice(0,10);
+      }
+      renderChart();
+    });
+  }
+  root.querySelector('[data-period-today]').addEventListener('click',() => { chartAnchor = today; renderChart(); });
+  root.querySelector('[data-period-picker]').addEventListener('change',event => {
+    if (!event.currentTarget.value) { renderChart(); return; }
+    chartAnchor = chartView === 'month' ? event.currentTarget.value + '-01' : event.currentTarget.value;
+    renderChart();
+  });
+  for (const key of ['books','logs']) {
+    find('search',key).addEventListener('input',render);
+    find('cancel',key).addEventListener('click',() => editItem(key));
+    find('form',key).addEventListener('submit',event => {
+      event.preventDefault();
+      const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([name,value]) => [name,value.trim()]));
+      if (key === 'books' && !values.title) { status.textContent = '請輸入書名。'; return; }
+      if (key === 'logs' && values.start && values.end && Number(values.start) > Number(values.end)) {
+        logError.textContent = '結束頁不能小於起始頁。';
+        logError.hidden = false;
+        end.focus();
+        return;
+      }
+      if (key === 'logs') {
+        if (Boolean(values.started) !== Boolean(values.finished)) {
+          logError.textContent = '請填完開始和結束時間，或將兩欄都留空。';
+          logError.hidden = false;
+          (values.started ? finished : started).focus();
+          return;
+        }
+        const duration = minutesBetween(values.started,values.finished);
+        values.minutes = duration === null ? '' : String(duration);
+      }
+      const current = records[key].find(item => item.id === editing[key]);
+      if (current) Object.assign(current,values);
+      else records[key].push({id:key + '-' + ++serial,...values});
+      editItem(key);
+      if (key === 'logs') {
+        picker.value = values.book;
+        suggestStart(true);
+      }
+      render();
+      status.textContent = '· 已更新示範清單。';
+    });
+  }
+  logForm.addEventListener('input', () => { logError.hidden = true; updateLogDetails(); });
+  picker.addEventListener('change', () => { suggestStart(true); updateLogDetails(); });
+  dateField.addEventListener('change', () => { suggestStart(false); updateLogDetails(); });
+  for (const button of logForm.querySelectorAll('[data-set-time]')) {
+    button.addEventListener('click', () => {
+      const clockFormat = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+      logForm.elements.namedItem(button.dataset.setTime).value = clockFormat.format(new Date());
+      logError.hidden = true;
+      updateLogDetails();
+    });
+  }
+  editItem('logs');
+  render();
+})();
+</script>
+<script type="module">
+  import { mountChart } from "https://persistent.oaistatic.com/plugins/visualize/charts/1.8.1/element.js";
+  const chartRoot = document.getElementById('rr-learning-trend');
+  const template = JSON.parse(chartRoot.querySelector('[data-viz-chart]').textContent);
+  const chart = mountChart(chartRoot.querySelector('[data-viz-container]'), chartRoot.readingChartConfig || template);
+  chartRoot.addEventListener('rr-reading-chart-update', () => {
+    chart.config = chartRoot.readingChartConfig;
+  });
+</script>

@@ -1,0 +1,35 @@
+<Window x:Class="ReadingRecord.ReadingCompanion"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="小書籤" Width="264" SizeToContent="Height" WindowStyle="None"
+        ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI, Microsoft JhengHei" FontSize="14">
+  <Border Style="{StaticResource Panel}" Padding="11">
+    <DockPanel>
+      <ui:Button DockPanel.Dock="Right" Content="×" Click="Dismiss" VerticalAlignment="Top" AutomationProperties.Name="關閉桌面助手" Padding="5,1"/>
+      <Button Click="OpenReading" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch"
+              AutomationProperties.Name="小書籤，開啟閱讀紀錄">
+        <DockPanel>
+          <Viewbox DockPanel.Dock="Left" Width="48" Height="60" Margin="0,0,8,0">
+            <Canvas Width="56" Height="64">
+              <Ellipse Width="46" Height="8" Canvas.Left="5" Canvas.Top="53" Fill="{StaticResource Rail}"/>
+              <Path Data="M 12,7 Q 12,3 17,3 L 40,3 Q 45,3 45,8 L 45,54 L 29,45 L 12,54 Z" Fill="{StaticResource Accent}"/>
+              <Path Data="M 17,9 L 40,9 L 40,14 L 17,14 Z" Fill="{StaticResource Tint}"/>
+              <Ellipse Width="4" Height="5" Canvas.Left="20" Canvas.Top="23" Fill="White"/>
+              <Ellipse Width="4" Height="5" Canvas.Left="32" Canvas.Top="23" Fill="White"/>
+              <Path Data="M 25,33 Q 28,37 32,33" Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+              <Path Data="M 12,30 Q 7,31 4,26 M 45,30 Q 50,28 52,23" Stroke="{StaticResource Accent}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Canvas>
+          </Viewbox>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="小書籤" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
+            <TextBlock x:Name="MessageText" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
+            <TextBlock Text="點一下開啟紀錄" Foreground="{StaticResource Muted}" FontSize="11"/>
+          </StackPanel>
+        </DockPanel>
+      </Button>
+    </DockPanel>
+  </Border>
+</Window>

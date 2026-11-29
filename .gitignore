@@ -1,0 +1,16 @@
+/.build/
+/release/
+bin/
+obj/
+/.vs/
+*.user
+*.suo
+
+# Personal records and runtime state.
+*.xlsx
+~$*
+backups/
+ReadingRecord.draft.json*
+ReadingRecord.reminder.json*
+*.exe
+*.zip
