@@ -8,9 +8,30 @@ obj/
 
 # Personal records and runtime state.
 *.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.xltx
+*.xltm
+ReadingRecord*.csv
+ReadingRecord*.tsv
 ~$*
 backups/
 ReadingRecord.draft.json*
 ReadingRecord.reminder.json*
+ReadingRecord.goals.json*
 *.exe
 *.zip
+
+# Local credentials.
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Verification and release output.
+verify/shots/
+verify/*.log
+scripts/release.log

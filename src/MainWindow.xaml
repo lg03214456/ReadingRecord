@@ -5,6 +5,12 @@
         Title="閱讀筆記" Width="1080" Height="790" MinWidth="850" MinHeight="560"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI, Microsoft JhengHei"
         FontSize="14" KeyDown="WindowKeyDown">
+  <ui:FluentWindow.Resources>
+    <Style x:Key="BookTitleCell" TargetType="TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="ToolTip" Value="{Binding Title}"/>
+    </Style>
+  </ui:FluentWindow.Resources>
   <Grid Background="{StaticResource Canvas}">
     <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Popup x:Name="TimePickerPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
@@ -37,142 +43,206 @@
     <Grid Grid.Row="1">
       <Grid.ColumnDefinitions><ColumnDefinition Width="153"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border Background="{StaticResource Rail}" Padding="10,18">
-        <StackPanel>
-          <ui:Button x:Name="BooksNav" Content="書庫" Tag="books" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
-          <ui:Button x:Name="LogsNav" Content="閱讀紀錄" Tag="logs" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
-          <ui:Button x:Name="ChartNav" Content="閱讀時間軸" Tag="chart" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
-          <ui:Button x:Name="StatsNav" Content="閱讀統計" Tag="stats" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
-          <ui:Button x:Name="AchievementsNav" Content="閱讀成就" Tag="achievements" Click="SwitchPage" HorizontalAlignment="Stretch"/>
-        </StackPanel>
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <StackPanel>
+            <ui:Button x:Name="BooksNav" Content="書庫" Tag="books" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
+            <ui:Button x:Name="LogsNav" Content="閱讀紀錄" Tag="logs" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
+            <ui:Button x:Name="ChartNav" Content="閱讀時間軸" Tag="chart" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
+            <ui:Button x:Name="StatsNav" Content="閱讀統計" Tag="stats" Click="SwitchPage" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
+            <ui:Button x:Name="AchievementsNav" Content="閱讀成就" Tag="achievements" Click="SwitchPage" HorizontalAlignment="Stretch"/>
+          </StackPanel>
+          <ui:Button x:Name="SettingsNav" Grid.Row="1" Content="設定" Tag="settings" Click="SwitchPage" HorizontalAlignment="Stretch"/>
+        </Grid>
       </Border>
-      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="21,13,21,20">
+      <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="21,13,21,20">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
           <TextBlock x:Name="PageTitle" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,15"/>
-          <Grid x:Name="BooksPage" Visibility="Collapsed">
+          <Grid x:Name="BooksPage" Grid.Row="1" Visibility="Collapsed">
             <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Panel}" VerticalAlignment="Top">
-              <StackPanel>
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <TextBlock x:Name="BookHeading" Text="新增書籍" Style="{StaticResource Heading}"/>
-                <TextBlock Text="書名（必填）" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookTitle" MaxLength="200" AutomationProperties.Name="書名"/>
-                <TextBlock Text="作者" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookAuthor" MaxLength="160" AutomationProperties.Name="作者"/>
-                <TextBlock Text="分類" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookCategory" MaxLength="80" AutomationProperties.Name="分類"/>
-                <TextBlock Text="總頁數" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookPages" AutomationProperties.Name="總頁數"/>
-                <TextBlock Text="ISBN" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookIsbn" MaxLength="32" AutomationProperties.Name="ISBN"/>
-                <WrapPanel HorizontalAlignment="Right" Margin="0,15,0,0">
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <TextBlock Text="書名（必填）" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookTitle" MaxLength="200" AutomationProperties.Name="書名"/>
+                    <TextBlock Text="作者" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookAuthor" MaxLength="160" AutomationProperties.Name="作者"/>
+                    <TextBlock Text="分類" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookCategory" MaxLength="80" AutomationProperties.Name="分類"/>
+                    <TextBlock Text="總頁數" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookPages" AutomationProperties.Name="總頁數"/>
+                    <TextBlock Text="ISBN" Style="{StaticResource Label}"/><ui:TextBox x:Name="BookIsbn" MaxLength="32" AutomationProperties.Name="ISBN"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,8,0,0">
                   <ui:Button x:Name="CancelBook" Content="取消編輯" Visibility="Collapsed" Click="CancelBookEdit" Margin="0,0,8,0"/>
                   <ui:Button x:Name="SaveBookButton" Content="儲存書籍" Appearance="Primary" Click="SaveBook"/>
                 </WrapPanel>
-              </StackPanel>
+              </Grid>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
                 <TextBlock Text="書籍清單" Style="{StaticResource Heading}"/>
                 <ui:TextBox x:Name="BookSearch" PlaceholderText="搜尋書名或作者" AutomationProperties.Name="搜尋書名或作者" TextChanged="SearchChanged"/>
                 <DataGrid x:Name="BookList" Style="{StaticResource DataList}" Margin="0,10,0,0" MouseDoubleClick="EditBook">
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="書名" Binding="{Binding Title}" Width="2*" MinWidth="100"/>
+                    <DataGridTextColumn Header="書名" Binding="{Binding Title}" Width="2*" MinWidth="100"
+                                        ElementStyle="{StaticResource BookTitleCell}"/>
                     <DataGridTextColumn Header="作者" Binding="{Binding Author}" Width="*" MinWidth="70"/>
                     <DataGridTextColumn Header="分類" Binding="{Binding Category}" Width="*" MinWidth="65"/>
                     <DataGridTextColumn Header="總頁數" Binding="{Binding TotalPages}" Width="72"/>
                   </DataGrid.Columns>
                 </DataGrid>
-                <ui:Button Content="編輯所選書籍" Margin="0,10,0,0" HorizontalAlignment="Right" Click="EditBook"/>
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Grid x:Name="LogsPage" Visibility="Collapsed">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Panel}" VerticalAlignment="Top">
-              <StackPanel>
-                <TextBlock x:Name="LogHeading" Text="新增閱讀紀錄" Style="{StaticResource Heading}"/>
-                <TextBlock Text="書籍（必填）" Style="{StaticResource Label}"/>
-                <ComboBox x:Name="BookChoice" DisplayMemberPath="Choice" SelectionChanged="BookChoiceChanged" AutomationProperties.Name="書籍"/>
-                <TextBlock x:Name="BookDetail" Foreground="{StaticResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/>
-                <TextBlock Text="開始日期（必填）" Style="{StaticResource Label}"/>
-                <DatePicker x:Name="LogDate" Language="zh-TW" SelectedDateFormat="Long" SelectedDateChanged="LogDateChanged" AutomationProperties.Name="開始日期"/>
-                <TextBlock Text="閱讀進度" Style="{StaticResource Label}"/>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <StackPanel><TextBlock Text="起始頁"/><ui:TextBox x:Name="FirstPage" AutomationProperties.Name="起始頁" TextChanged="LogFieldsChanged"/></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="結束頁"/><ui:TextBox x:Name="LastPage" AutomationProperties.Name="結束頁" TextChanged="LogFieldsChanged"/></StackPanel>
-                </Grid>
-                <TextBlock x:Name="ResumeInfo" Foreground="{StaticResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/>
-                <TextBlock Text="閱讀時間" Style="{StaticResource Label}"/>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <StackPanel>
-                    <TextBlock Text="開始時間"/>
-                    <DockPanel>
-                      <ui:Button x:Name="PickStart" DockPanel.Dock="Right" Content="選時間" Tag="start" Click="OpenTimePicker" Margin="5,0,0,0" AutomationProperties.Name="選擇開始時間"/>
-                      <ui:TextBox x:Name="Started" PlaceholderText="HH:mm" AutomationProperties.Name="開始時間" TextChanged="LogFieldsChanged"/>
-                    </DockPanel>
-                    <ui:Button Content="現在開始" Margin="0,6,0,0" Click="StartNow"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Text="結束時間"/>
-                    <DockPanel>
-                      <ui:Button x:Name="PickFinish" DockPanel.Dock="Right" Content="選時間" Tag="finish" Click="OpenTimePicker" Margin="5,0,0,0" AutomationProperties.Name="選擇結束時間"/>
-                      <ui:TextBox x:Name="Finished" PlaceholderText="HH:mm" AutomationProperties.Name="結束時間" TextChanged="LogFieldsChanged"/>
-                    </DockPanel>
-                    <ui:Button Content="現在結束" Margin="0,6,0,0" Click="FinishNow"/>
-                  </StackPanel>
-                </Grid>
-                <Border Background="{StaticResource Rail}" CornerRadius="6" Padding="8" Margin="0,8,0,0">
-                  <StackPanel>
-                    <TextBlock x:Name="LogSpan" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="DurationInfo" Text="閱讀時長　—" Foreground="{StaticResource Accent}" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="SplitInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
-                  </StackPanel>
-                </Border>
-                <TextBlock Text="心得" Style="{StaticResource Label}"/>
-                <ui:TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="66" MaxLength="20000" AutomationProperties.Name="心得"/>
-                <WrapPanel HorizontalAlignment="Right" Margin="0,15,0,0">
-                  <ui:Button x:Name="CancelLog" Content="取消編輯" Visibility="Collapsed" Click="CancelLogEdit" Margin="0,0,8,0"/>
-                  <ui:Button x:Name="SaveLogButton" Content="儲存紀錄" Appearance="Primary" Click="SaveLog"/>
+                <WrapPanel Margin="0,10,0,0" HorizontalAlignment="Right">
+                  <ui:Button Content="編輯所選書籍" Click="EditBook" Margin="0,0,6,0"/>
+                  <ui:Button Content="查看閱讀歷程" Click="OpenBookHistory" Appearance="Primary"/>
                 </WrapPanel>
               </StackPanel>
+              </ScrollViewer>
             </Border>
-            <StackPanel Grid.Column="2">
-              <Border Style="{StaticResource Panel}" Margin="0,0,0,14">
+          </Grid>
+          <Grid x:Name="LogsPage" Grid.Row="1" Visibility="Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Panel}" VerticalAlignment="Top">
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <TextBlock x:Name="LogHeading" Text="新增閱讀紀錄" Style="{StaticResource Heading}"/>
+                <Border x:Name="DraftBanner" Grid.Row="1" Background="{StaticResource Tint}" CornerRadius="6" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
+                  <StackPanel>
+                    <TextBlock x:Name="DraftSummary" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <WrapPanel HorizontalAlignment="Right" Margin="0,6,0,0">
+                      <ui:Button Content="還原" Click="AcceptDraft" Appearance="Primary" Margin="0,0,5,0"/>
+                      <ui:Button Content="捨棄" Click="DiscardDraft"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <ScrollViewer x:Name="LogEditor" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <TextBlock Text="書籍（必填）" Style="{StaticResource Label}"/>
+                    <DockPanel x:Name="ContinueRow" LastChildFill="True">
+                      <ui:Button x:Name="ContinueButton" DockPanel.Dock="Right" Content="開始續讀" Click="ContinueReading" Margin="8,0,0,0"
+                                 Visibility="Collapsed" ToolTipService.ShowOnDisabled="True"/>
+                      <ComboBox x:Name="BookChoice" DisplayMemberPath="Choice" SelectionChanged="BookChoiceChanged" AutomationProperties.Name="書籍"/>
+                    </DockPanel>
+                    <TextBlock x:Name="BookDetail" Foreground="{StaticResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="開始日期（必填）" Style="{StaticResource Label}"/>
+                    <DatePicker x:Name="LogDate" Language="zh-TW" SelectedDateFormat="Long" SelectedDateChanged="LogDateChanged" AutomationProperties.Name="開始日期"/>
+                    <TextBlock Text="閱讀進度" Style="{StaticResource Label}"/>
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                      <StackPanel><TextBlock Text="起始頁"/><ui:TextBox x:Name="FirstPage" AutomationProperties.Name="起始頁" TextChanged="LogFieldsChanged"/></StackPanel>
+                      <StackPanel Grid.Column="2"><TextBlock Text="結束頁"/><ui:TextBox x:Name="LastPage" AutomationProperties.Name="結束頁" TextChanged="LogFieldsChanged"/></StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="ResumeInfo" Foreground="{StaticResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="閱讀時間" Style="{StaticResource Label}"/>
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                      <StackPanel>
+                        <TextBlock Text="開始時間"/>
+                        <Grid>
+                          <ui:TextBox x:Name="Started" PlaceholderText="HH:mm" Padding="10,4,37,4" AutomationProperties.Name="開始時間" TextChanged="LogFieldsChanged"/>
+                          <ui:Button x:Name="PickStart" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,2,2,2" Padding="7,0" Appearance="Transparent"
+                                     Click="OpenTimePicker" ToolTip="選擇開始時間" AutomationProperties.Name="選擇開始時間">
+                            <ui:SymbolIcon Symbol="Clock24" FontSize="16"/>
+                          </ui:Button>
+                        </Grid>
+                        <ui:Button x:Name="StartReadingButton" Content="現在開始" Margin="0,6,0,0" Click="StartNow"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="結束時間"/>
+                        <Grid>
+                          <ui:TextBox x:Name="Finished" PlaceholderText="HH:mm" Padding="10,4,37,4" AutomationProperties.Name="結束時間" TextChanged="LogFieldsChanged"/>
+                          <ui:Button x:Name="PickFinish" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,2,2,2" Padding="7,0" Appearance="Transparent"
+                                     Click="OpenTimePicker" ToolTip="選擇結束時間" AutomationProperties.Name="選擇結束時間">
+                            <ui:SymbolIcon Symbol="Clock24" FontSize="16"/>
+                          </ui:Button>
+                        </Grid>
+                        <ui:Button x:Name="FinishReadingButton" Content="結束閱讀" Margin="0,6,0,0" Click="FinishNow" IsEnabled="False"/>
+                      </StackPanel>
+                    </Grid>
+                    <Border Background="{StaticResource Rail}" CornerRadius="6" Padding="8" Margin="0,8,0,0">
+                      <StackPanel>
+                        <TextBlock x:Name="LogSpan" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="DurationInfo" Text="閱讀時長　—" Foreground="{StaticResource Accent}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="SplitInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="心得" Style="{StaticResource Label}"/>
+                    <ui:TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" Height="48" VerticalScrollBarVisibility="Auto" MaxLength="20000" TextChanged="LogFieldsChanged" AutomationProperties.Name="心得"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <WrapPanel Grid.Row="3" HorizontalAlignment="Right" Margin="0,8,0,0" IsEnabled="{Binding IsEnabled, ElementName=LogEditor}">
+                  <ui:Button x:Name="CancelLog" Content="取消編輯" Visibility="Collapsed" Click="CancelLogEdit" Margin="0,0,8,0"/>
+                  <ui:Button x:Name="SaveLogButton" Content="儲存紀錄" Appearance="Primary" Click="SaveLog" ToolTip="儲存紀錄（Ctrl+S）" AutomationProperties.AcceleratorKey="Ctrl+S"/>
+                </WrapPanel>
+              </Grid>
+            </Border>
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <Border Style="{StaticResource Panel}" Padding="14" Margin="0,0,0,10">
                 <StackPanel>
-                  <TextBlock Text="閱讀任務" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
+                  <DockPanel Margin="0,0,0,6">
+                    <ui:Button DockPanel.Dock="Right" Content="調整目標" Click="EditReadingGoals"/>
+                    <TextBlock Text="閱讀任務" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
+                  </DockPanel>
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <StackPanel>
-                      <TextBlock Text="今日讀 10 分鐘" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="DailyQuestLabel" FontWeight="SemiBold"/>
                       <ProgressBar x:Name="DailyQuestBar" Height="6" Margin="0,5,0,3" Foreground="{StaticResource Accent}" AutomationProperties.Name="今日閱讀任務進度"/>
                       <TextBlock x:Name="DailyQuestText" Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <TextBlock Text="本週讀 3 天" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="WeeklyQuestLabel" FontWeight="SemiBold"/>
                       <ProgressBar x:Name="WeeklyQuestBar" Height="6" Margin="0,5,0,3" Foreground="{StaticResource Accent}" AutomationProperties.Name="本週閱讀任務進度"/>
                       <TextBlock x:Name="WeeklyQuestText" Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                   </Grid>
-                  <DockPanel x:Name="ContinueRow" Margin="0,9,0,0">
-                  <ui:Button x:Name="ContinueButton" DockPanel.Dock="Right" Content="開始續讀" Click="ContinueReading" Margin="8,0,0,0"/>
-                    <TextBlock x:Name="ContinueText" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                  </DockPanel>
                 </StackPanel>
               </Border>
-            <Border Style="{StaticResource Panel}" VerticalAlignment="Top">
+            <Border Style="{StaticResource Panel}" Padding="14" VerticalAlignment="Top">
               <StackPanel>
-                <TextBlock Text="最近紀錄" Style="{StaticResource Heading}"/>
-                <ui:TextBox x:Name="LogSearch" PlaceholderText="依書名搜尋" AutomationProperties.Name="依書名搜尋紀錄" TextChanged="SearchChanged"/>
-                <DataGrid x:Name="LogList" Style="{StaticResource DataList}" Margin="0,10,0,0" MouseDoubleClick="EditLog">
+                <TextBlock x:Name="LogListHeading" Text="最近紀錄" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
+                <Border x:Name="BookHistoryScope" Background="{StaticResource Tint}" CornerRadius="6" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
+                  <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Content="顯示所有書" Click="ClearBookHistory" Margin="6,0,0,0"/>
+                    <TextBlock x:Name="BookHistoryLabel" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </DockPanel>
+                </Border>
+                <ui:TextBox x:Name="LogSearch" PlaceholderText="搜尋書名或心得" AutomationProperties.Name="搜尋書名或心得" TextChanged="SearchChanged"/>
+                <Grid Margin="0,7,0,0">
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="起日"/><DatePicker x:Name="LogFromFilter" SelectedDateFormat="Short" SelectedDateChanged="LogFilterChanged" AutomationProperties.Name="篩選起日"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="迄日"/><DatePicker x:Name="LogThroughFilter" SelectedDateFormat="Short" SelectedDateChanged="LogFilterChanged" AutomationProperties.Name="篩選迄日"/></StackPanel>
+                </Grid>
+                <DockPanel Margin="0,8,0,0">
+                  <ui:Button DockPanel.Dock="Right" Content="清除篩選" Click="ClearLogFilters" Margin="6,0,0,0"/>
+                  <ComboBox x:Name="LogCategoryFilter" DisplayMemberPath="Label" SelectionChanged="LogFilterChanged" AutomationProperties.Name="篩選書籍分類"/>
+                </DockPanel>
+                <TextBlock x:Name="LogMatchCount" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <DataGrid x:Name="LogList" Style="{StaticResource DataList}" Margin="0,8,0,0" MaxHeight="280"
+                          MouseDoubleClick="EditLog" SelectionChanged="ShowSelectedNotes">
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="日期" Binding="{Binding DateLabel}" Width="100"/>
-                    <DataGridTextColumn Header="書名" Binding="{Binding Title}" Width="2*" MinWidth="72"/>
-                    <DataGridTextColumn Header="頁碼" Binding="{Binding PageLabel}" Width="*" MinWidth="58"/>
-                    <DataGridTextColumn Header="分鐘" Binding="{Binding Minutes}" Width="48"/>
+                    <DataGridTextColumn Header="日期" Binding="{Binding DateLabel}" Width="91" MinWidth="91"/>
+                    <DataGridTextColumn Header="書名" Binding="{Binding Title}" Width="*" MinWidth="32"
+                                        ElementStyle="{StaticResource BookTitleCell}"/>
+                    <DataGridTextColumn Header="頁碼" Binding="{Binding PageLabel}" Width="60" MinWidth="60"/>
+                    <DataGridTextColumn Header="分鐘" Binding="{Binding MinutesLabel}" Width="53" MinWidth="53"/>
                   </DataGrid.Columns>
                 </DataGrid>
+                <Border x:Name="LogNotePanel" Visibility="Collapsed" Background="{StaticResource Rail}" CornerRadius="6" Padding="8" Margin="0,8,0,0">
+                  <ScrollViewer MaxHeight="135" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="LogNotePreview" TextWrapping="Wrap"/>
+                  </ScrollViewer>
+                </Border>
                 <ui:Button Content="編輯所選紀錄" Margin="0,10,0,0" HorizontalAlignment="Right" Click="EditLog"/>
               </StackPanel>
             </Border>
             </StackPanel>
+            </ScrollViewer>
           </Grid>
-          <StackPanel x:Name="ChartPage" Visibility="Collapsed">
+          <StackPanel x:Name="ChartPage" Grid.Row="1" Visibility="Collapsed">
             <Border Style="{StaticResource Panel}">
               <StackPanel>
                 <WrapPanel Margin="0,0,0,12">
@@ -205,9 +275,10 @@
                 </DockPanel>
                 <DataGrid x:Name="ProgressList" Style="{StaticResource DataList}">
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="書名" Binding="{Binding Title}" Width="2*" MinWidth="125"/>
-                    <DataGridTextColumn Header="最遠頁碼／總頁數" Binding="{Binding Pages}" Width="140"/>
-                    <DataGridTemplateColumn Header="進度" Width="*" MinWidth="110">
+                    <DataGridTextColumn Header="書名" Binding="{Binding Title}" Width="*" MinWidth="72"
+                                        ElementStyle="{StaticResource BookTitleCell}"/>
+                    <DataGridTextColumn Header="最遠頁碼／總頁數" Binding="{Binding Pages}" Width="148" MinWidth="148" CanUserResize="False"/>
+                    <DataGridTemplateColumn Header="進度" Width="128" MinWidth="128" CanUserResize="False">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                           <StackPanel Margin="5,4">
@@ -217,13 +288,13 @@
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="狀態" Binding="{Binding Status}" Width="112"/>
+                    <DataGridTextColumn Header="狀態" Binding="{Binding Status}" Width="112" MinWidth="112" CanUserResize="False"/>
                   </DataGrid.Columns>
                 </DataGrid>
               </StackPanel>
             </Border>
           </StackPanel>
-          <StackPanel x:Name="StatsPage" Visibility="Collapsed">
+          <StackPanel x:Name="StatsPage" Grid.Row="1" Visibility="Collapsed">
             <Border Style="{StaticResource Panel}">
               <StackPanel>
                 <DockPanel LastChildFill="False">
@@ -252,7 +323,11 @@
                 <Canvas x:Name="StatsChart" Height="240" Background="{StaticResource Paper}" Focusable="True"
                         SizeChanged="StatsChartSizeChanged" MouseMove="StatsChartMouseMove" KeyDown="StatsChartKeyDown"
                         AutomationProperties.Name="閱讀曲線，可用左右方向鍵瀏覽日期"/>
-                <Border Background="{StaticResource Rail}" CornerRadius="6" Padding="9" Margin="0,3,0,0">
+                <Border x:Name="StatsEmpty" MinHeight="120" Background="{StaticResource Canvas}" CornerRadius="6" Padding="16" Visibility="Collapsed">
+                  <TextBlock x:Name="StatsEmptyMessage" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                             TextAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                </Border>
+                <Border x:Name="StatsPointPanel" Background="{StaticResource Rail}" CornerRadius="6" Padding="9" Margin="0,3,0,0">
                   <TextBlock x:Name="StatsPoint" TextWrapping="Wrap"/>
                 </Border>
                 <TextBlock x:Name="StatsCoverage" Foreground="{StaticResource Muted}" Margin="0,7,0,0" TextWrapping="Wrap"/>
@@ -292,7 +367,7 @@
               </StackPanel>
             </Border>
           </StackPanel>
-          <StackPanel x:Name="AchievementsPage" Visibility="Collapsed">
+          <StackPanel x:Name="AchievementsPage" Grid.Row="1" Visibility="Collapsed">
             <Border Style="{StaticResource Panel}">
               <StackPanel>
                 <DockPanel Margin="0,0,0,12">
@@ -360,19 +435,44 @@
               </StackPanel>
             </Border>
           </StackPanel>
-        </StackPanel>
+          <StackPanel x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" MaxWidth="560" HorizontalAlignment="Left">
+            <Border Style="{StaticResource Panel}">
+              <StackPanel>
+                <TextBlock Text="桌面提醒" Style="{StaticResource Heading}"/>
+                <CheckBox x:Name="ReminderEnabled" Content="每日提醒" Checked="ReminderChanged" Unchecked="ReminderChanged"/>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,10">
+                  <TextBlock Text="提醒時間" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <ui:Button x:Name="PickReminder" Content="20:00" Click="OpenTimePicker"
+                             AutomationProperties.Name="選擇每日提醒時間" ToolTip="選擇每日提醒時間"/>
+                </StackPanel>
+                <CheckBox x:Name="KeepReminderOpen" Content="啟用提醒時，關閉視窗會最小化"
+                          Checked="MinimizePreferenceChanged" Unchecked="MinimizePreferenceChanged"/>
+                <ui:Button Content="測試彈出提醒" Click="ShowCompanion" Margin="0,13,0,0"/>
+              </StackPanel>
+            </Border>
+            <ui:Button x:Name="QuitButton" Content="完全結束程式" Click="QuitProgram" Margin="0,14,0,0"/>
+          </StackPanel>
+        </Grid>
       </ScrollViewer>
     </Grid>
     <Border Grid.Row="2" Background="{StaticResource Paper}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,7">
-      <DockPanel>
-        <ui:Button DockPanel.Dock="Right" Content="桌面助手" Click="ShowCompanion" Margin="10,0,0,0"/>
-        <ui:Button x:Name="PickReminder" DockPanel.Dock="Right" Content="20:00" Click="OpenTimePicker" Margin="6,0,0,0"
-                   AutomationProperties.Name="選擇每日提醒時間" ToolTip="選擇每日提醒時間"/>
-        <CheckBox x:Name="ReminderEnabled" DockPanel.Dock="Right" Content="每日提醒" VerticalAlignment="Center"
-                  Checked="ReminderChanged" Unchecked="ReminderChanged" Margin="10,0,0,0"/>
-        <TextBlock x:Name="StorageName" DockPanel.Dock="Left" Margin="0,0,12,0" Foreground="{StaticResource Muted}"/>
-        <TextBlock x:Name="Status" Foreground="{StaticResource Accent}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-      </DockPanel>
+      <StackPanel>
+        <Border x:Name="ErrorBanner" Background="#FFF0EE" CornerRadius="6" Padding="8" Margin="0,0,0,6" Visibility="Collapsed">
+          <DockPanel>
+            <ui:Button DockPanel.Dock="Right" Content="×" Click="DismissError" AutomationProperties.Name="關閉錯誤提示" Margin="5,0,0,0"/>
+            <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <TextBlock x:Name="ErrorMessage" Foreground="Firebrick" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+        <DockPanel>
+          <TextBlock x:Name="StorageName" DockPanel.Dock="Left" Margin="0,0,12,0" Foreground="{StaticResource Muted}"/>
+          <StackPanel>
+            <TextBlock x:Name="WorkbookStatus" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Status" Foreground="{StaticResource Accent}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
     </Border>
   </Grid>
 </ui:FluentWindow>

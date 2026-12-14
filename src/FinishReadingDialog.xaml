@@ -1,0 +1,21 @@
+<Window x:Class="ReadingRecord.FinishReadingDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="確認閱讀紀錄" Width="430" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Canvas}"
+        FontFamily="Segoe UI, Microsoft JhengHei" FontSize="14">
+  <Border Style="{StaticResource Panel}" Margin="12">
+    <StackPanel>
+      <TextBlock x:Name="BookLabel" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+      <TextBlock Text="結束頁（選填）" Style="{StaticResource Label}"/>
+      <ui:TextBox x:Name="EndPageField" TextChanged="EndPageChanged" AutomationProperties.Name="結束頁"/>
+      <TextBlock x:Name="SummaryText" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,9,0,0"/>
+      <TextBlock x:Name="ErrorText" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        <Button Content="回到編輯" IsCancel="True" Padding="9,5" Margin="0,0,8,0"/>
+        <ui:Button x:Name="ConfirmSave" Content="確認儲存" Appearance="Primary" IsDefault="True" Click="Confirm"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

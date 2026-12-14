@@ -16,20 +16,27 @@ namespace ReadingRecord;
 public partial class MainWindow : FluentWindow
 {
     private readonly string dataPath = Path.Combine(AppContext.BaseDirectory, "ReadingRecord.xlsx");
+    private static readonly string DraftPath = Path.Combine(AppContext.BaseDirectory, "ReadingRecord.draft.json");
     private readonly WorkbookStore store;
-    private readonly LocalJsonFile<ReadingDraft> drafts = new(Path.Combine(AppContext.BaseDirectory, "ReadingRecord.draft.json"));
+    private readonly LocalJsonFile<ReadingDraft> drafts = new(DraftPath);
     private readonly LocalJsonFile<ReminderSettings> reminderFile = new(Path.Combine(AppContext.BaseDirectory, "ReadingRecord.reminder.json"));
+    private readonly LocalJsonFile<ReadingGoals> goalsFile = new(Path.Combine(AppContext.BaseDirectory, "ReadingRecord.goals.json"));
     private readonly DispatcherTimer reminderTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly DispatcherTimer draftTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
+    private ReadingDraft? pendingDraft;
     private ReadingCompanion? companion;
     private ReminderSettings reminder = ReminderSettings.Default;
+    private ReadingGoals goals = ReadingGoals.Default;
+    private bool quitRequested;
+    private string? logHistoryBookId;
     private Library data = new([], []);
     private IReadOnlyList<ReadingDay> readingDays = [];
     private ReadingAchievements? achievements;
     private IReadOnlyList<CategoryBadgeRow> categoryBadges = [];
     private Book? continueBook;
-    private int? continuePage;
     private string? bookEdit;
     private string? logEdit;
+    private bool liveReading;
     private string suggestedStart = "";
     private string chartMode = "month";
     private DateTime chartAnchor = DateTime.Today;
@@ -61,9 +68,11 @@ public partial class MainWindow : FluentWindow
         TimeHours.ItemsSource = TimeChoices(24);
         TimeMinutes.ItemsSource = TimeChoices(60);
         reminderTimer.Tick += (_, _) => CheckReminder(DateTime.Now);
+        draftTimer.Tick += (_, _) => AutoSaveDraft();
         ready = true;
         LoadData();
-        RestoreDraft();
+        FindSavedDraft();
+        RestoreReadingGoals();
         RestoreReminder();
     }
 
@@ -75,12 +84,13 @@ public partial class MainWindow : FluentWindow
             if (!File.Exists(dataPath)) store.Save(data);
             dataAvailable = true;
             RefreshViews();
-            SetStatus("Excel 已就緒");
+            WorkbookStatus.Text = $"{DateTime.Now:HH:mm} 已讀取 Excel";
             ShowPage(data.Books.Count == 0 ? "books" : "chart");
         }
         catch (Exception exception)
         {
             SetStatus("無法開啟 Excel。 " + exception.Message, true);
+            WorkbookStatus.Text = $"{DateTime.Now:HH:mm} Excel 讀取失敗";
             ShowPage("books");
         }
         SaveBookButton.IsEnabled = dataAvailable;
@@ -89,19 +99,24 @@ public partial class MainWindow : FluentWindow
 
     private void ShowPage(string page)
     {
+        PageScroller.VerticalScrollBarVisibility = page is "books" or "logs" ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        PageScroller.ScrollToTop();
         BooksPage.Visibility = ShowWhen(page == "books");
         LogsPage.Visibility = ShowWhen(page == "logs");
         ChartPage.Visibility = ShowWhen(page == "chart");
         StatsPage.Visibility = ShowWhen(page == "stats");
         AchievementsPage.Visibility = ShowWhen(page == "achievements");
+        SettingsPage.Visibility = ShowWhen(page == "settings");
         BooksNav.Appearance = page == "books" ? Appearance.Primary : Appearance.Secondary;
         LogsNav.Appearance = page == "logs" ? Appearance.Primary : Appearance.Secondary;
         ChartNav.Appearance = page == "chart" ? Appearance.Primary : Appearance.Secondary;
         StatsNav.Appearance = page == "stats" ? Appearance.Primary : Appearance.Secondary;
         AchievementsNav.Appearance = page == "achievements" ? Appearance.Primary : Appearance.Secondary;
+        SettingsNav.Appearance = page == "settings" ? Appearance.Primary : Appearance.Secondary;
         PageTitle.Text = page switch
         {
-            "books" => "書庫", "logs" => "閱讀紀錄", "stats" => "閱讀統計", "achievements" => "閱讀成就", _ => "閱讀時間軸"
+            "books" => "書庫", "logs" => "閱讀紀錄", "stats" => "閱讀統計", "achievements" => "閱讀成就",
+            "settings" => "設定", _ => "閱讀時間軸"
         };
         if (page == "stats") RenderStatistics();
         if (page == "achievements") RenderAchievements();
@@ -112,20 +127,88 @@ public partial class MainWindow : FluentWindow
 
     private void SearchChanged(object sender, TextChangedEventArgs e)
     {
-        if (ready) RefreshLists();
+        if (ready && !refreshing) RefreshLists();
+    }
+
+    private void LogFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ready && !refreshing) RefreshLists();
+    }
+
+    private void OpenBookHistory(object sender, RoutedEventArgs e)
+    {
+        if (BookList.SelectedItem is not Book selected)
+        {
+            SetStatus("請先選擇一本書，再查看閱讀歷程。", true);
+            return;
+        }
+        logHistoryBookId = selected.Id;
+        ResetLogFilters();
+        ShowPage("logs");
+        LogList.SelectedIndex = LogList.Items.Count > 0 ? 0 : -1;
+        SetStatus($"已開啟《{selected.Title}》的閱讀歷程。");
+    }
+
+    private void ClearBookHistory(object sender, RoutedEventArgs e)
+    {
+        logHistoryBookId = null;
+        RefreshLists();
+    }
+
+    private void ClearLogFilters(object sender, RoutedEventArgs e) => ResetLogFilters();
+
+    private void ResetLogFilters()
+    {
+        refreshing = true;
+        LogSearch.Clear();
+        LogFromFilter.SelectedDate = null;
+        LogThroughFilter.SelectedDate = null;
+        LogCategoryFilter.SelectedIndex = 0;
+        refreshing = false;
+        RefreshLists();
     }
 
     private void RefreshLists()
     {
         static bool Matches(string text, string query) =>
             text.Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase);
-        var titles = data.Books.ToDictionary(item => item.Id, item => item.Title);
+        var books = data.Books.ToDictionary(item => item.Id);
         BookList.ItemsSource = data.Books.Where(book =>
             Matches(book.Title, BookSearch.Text) || Matches(book.Author, BookSearch.Text)).ToList();
-        LogList.ItemsSource = data.Readings.OrderByDescending(item => item.Date)
+        var from = LogFromFilter.SelectedDate;
+        var through = LogThroughFilter.SelectedDate;
+        var category = (LogCategoryFilter.SelectedItem as LogCategoryOption)?.Key;
+        var scopedBook = logHistoryBookId is { } id ? books.GetValueOrDefault(id) : null;
+        LogListHeading.Text = scopedBook is null ? "最近紀錄" : "書籍閱讀歷程";
+        BookHistoryScope.Visibility = ShowWhen(scopedBook is not null);
+        BookHistoryLabel.Text = scopedBook?.Choice ?? "";
+        var selectedLogId = (LogList.SelectedItem as LogRow)?.Item.Id;
+        var matches = data.Readings.Where(item => (scopedBook is null || item.BookId == scopedBook.Id) &&
+                (!from.HasValue || item.Date >= from.Value) &&
+                (!through.HasValue || item.Date <= through.Value) &&
+                (category is null || StringComparer.CurrentCultureIgnoreCase.Equals(category, books[item.BookId].Category.Trim())))
+            .OrderByDescending(item => item.Date)
             .ThenByDescending(item => item.Started)
-            .Select(item => new LogRow(item, titles[item.BookId]))
-            .Where(row => Matches(row.Title, LogSearch.Text)).ToList();
+            .Select(item => new LogRow(item, books[item.BookId].Title))
+            .Where(row => Matches(row.Title, LogSearch.Text) || Matches(row.Item.Notes, LogSearch.Text)).ToList();
+        LogList.ItemsSource = matches;
+        LogList.SelectedItem = matches.FirstOrDefault(row => row.Item.Id == selectedLogId);
+        var count = $"符合 {matches.Count:N0} 筆";
+        if (scopedBook is not null && matches.Count > 0)
+        {
+            var timed = matches.Where(row => row.Minutes.HasValue).ToList();
+            count += timed.Count == 0 ? " · 未填閱讀時間" :
+                $" · 已記錄 {timed.Sum(row => (long)row.Minutes!.Value):N0} 分鐘";
+        }
+        LogMatchCount.Text = from > through ? "迄日不能早於起日。" : count;
+    }
+
+    private void ShowSelectedNotes(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ready) return;
+        var selected = LogList.SelectedItem as LogRow;
+        LogNotePanel.Visibility = ShowWhen(selected is not null);
+        LogNotePreview.Text = selected is null ? "" : string.IsNullOrWhiteSpace(selected.Item.Notes) ? "這筆沒有填寫心得。" : selected.Item.Notes;
     }
 
     private void RefreshViews(string? selectBook = null)
@@ -134,6 +217,12 @@ public partial class MainWindow : FluentWindow
         refreshing = true;
         BookChoice.ItemsSource = data.Books.ToList();
         BookChoice.SelectedItem = data.Books.SingleOrDefault(item => item.Id == selected);
+        var filter = (LogCategoryFilter.SelectedItem as LogCategoryOption)?.Key;
+        var categories = new[] { new LogCategoryOption(null, "全部分類") }.Concat(data.Books.Select(book => book.Category.Trim())
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(value => value, StringComparer.CurrentCulture)
+            .Select(category => new LogCategoryOption(category, category.Length == 0 ? "未分類" : category))).ToList();
+        LogCategoryFilter.ItemsSource = categories;
+        LogCategoryFilter.SelectedItem = categories.FirstOrDefault(option => StringComparer.CurrentCultureIgnoreCase.Equals(option.Key, filter)) ?? categories[0];
         refreshing = false;
         readingDays = data.Readings.SelectMany(ReadingDay.Split).ToList();
         RefreshLists();
@@ -156,7 +245,7 @@ public partial class MainWindow : FluentWindow
             if (!Commit(data with { Books = Updated(data.Books, item => item.Id == book.Id, book) })) return;
             ResetBook();
             RefreshViews();
-            SetStatus($"{book.Title} 已儲存。");
+            SetStatus($"已儲存《{book.Title}》");
         }
         catch (FormatException exception) { SetStatus(exception.Message, true); }
     }
@@ -191,52 +280,66 @@ public partial class MainWindow : FluentWindow
 
     private void SaveLog(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            if (BookChoice.SelectedItem is not Book book) throw new FormatException("請從書庫選一本書。");
-            if (LogDate.SelectedDate is not { } date) throw new FormatException("請選擇閱讀日期。");
-            var startPage = PageNumber(FirstPage.Text, "起始頁");
-            var endPage = PageNumber(LastPage.Text, "結束頁");
-            if (startPage > endPage) throw new FormatException("結束頁不能小於起始頁。");
-            if (book.TotalPages is int total && (startPage > total || endPage > total))
-                throw new FormatException($"頁碼不能超過全書的 {total} 頁。");
-            var started = TimeValue(Started.Text, "開始時間");
-            var finished = TimeValue(Finished.Text, "結束時間");
-            if (started.HasValue != finished.HasValue)
-                throw new FormatException("請填完開始與結束時間，或將兩欄都留空。");
-            var item = new Reading(logEdit ?? NewId(), book.Id, date.Date, startPage, endPage,
-                started, finished, MinutesBetween(started, finished), Notes.Text.Trim());
-            var today = DateTime.Today;
-            var previousQuests = ReadingQuests.Calculate(readingDays, today);
-            var previousBadges = categoryBadges.Where(badge => badge.Earned).Select(badge => badge.Name).ToHashSet();
-            var previousRewards = ReadingAchievements.Calculate(readingDays, today).Rewards
-                .Where(reward => reward.EarnedDate.HasValue).Select(reward => reward.Milestone).ToHashSet();
-            if (!Commit(data with { Readings = Updated(data.Readings, log => log.Id == item.Id, item) })) return;
-            ResetLog(book.Id);
-            var draftCleared = SaveDraft(null);
-            RefreshViews(book.Id);
-            SuggestStart(true);
-            var unlocked = achievements!.Rewards.Where(reward =>
-                reward.EarnedDate.HasValue && !previousRewards.Contains(reward.Milestone)).ToList();
-            var currentQuests = ReadingQuests.Calculate(readingDays, today);
-            var feedback = new List<string> { item.Minutes is int minutes ? $"已儲存 {minutes:N0} 分鐘" : "閱讀紀錄已儲存" };
-            if (!previousQuests.DailyComplete && currentQuests.DailyComplete) feedback.Add("今日任務完成！");
-            if (!previousQuests.WeeklyComplete && currentQuests.WeeklyComplete) feedback.Add("本週任務完成！");
-            if (unlocked.Count > 0)
-                feedback.Add($"解鎖 {string.Join("、", unlocked.Select(reward => reward.Milestone.Label))} 里程碑，獲得 {unlocked.Sum(reward => reward.Milestone.Points)} 點");
-            var badges = categoryBadges.Where(badge => badge.Earned && !previousBadges.Contains(badge.Name)).Select(badge => badge.Name).ToList();
-            if (badges.Count > 0) feedback.Add($"解鎖徽章：{string.Join("、", badges)}");
-            if (!draftCleared) feedback.Add("舊草稿無法清除");
-            SetStatus(string.Join(" · ", feedback));
-        }
+        try { StoreReading(ReadLog(LastPage.Text)); }
         catch (FormatException exception) { SetStatus(exception.Message, true); }
+    }
+
+    private Reading ReadLog(string endPageText)
+    {
+        if (pendingDraft is not null) throw new FormatException("請先還原或捨棄上次的草稿。");
+        if (BookChoice.SelectedItem is not Book book) throw new FormatException("請從書庫選一本書。");
+        if (LogDate.SelectedDate is not { } date) throw new FormatException("請選擇閱讀日期。");
+        var startPage = PageNumber(FirstPage.Text, "起始頁");
+        var endPage = PageNumber(endPageText, "結束頁");
+        if (startPage > endPage) throw new FormatException("結束頁不能小於起始頁。");
+        if (book.TotalPages is int total && (startPage > total || endPage > total))
+            throw new FormatException($"頁碼不能超過全書的 {total} 頁。");
+        var started = TimeValue(Started.Text, "開始時間");
+        var finished = TimeValue(Finished.Text, "結束時間");
+        if (started.HasValue != finished.HasValue)
+            throw new FormatException("請填完開始與結束時間，或將兩欄都留空。");
+        return new Reading(logEdit ?? NewId(), book.Id, date.Date, startPage, endPage,
+            started, finished, MinutesBetween(started, finished), Notes.Text.Trim());
+    }
+
+    private void StoreReading(Reading item)
+    {
+        var today = DateTime.Today;
+        var previousQuests = ReadingQuests.Calculate(readingDays, today, goals);
+        var previousBadges = categoryBadges.Where(badge => badge.Earned).Select(badge => badge.Name).ToHashSet();
+        var previousRewards = ReadingAchievements.Calculate(readingDays, today).Rewards
+            .Where(reward => reward.EarnedDate.HasValue).Select(reward => reward.Milestone).ToHashSet();
+        if (!Commit(data with { Readings = Updated(data.Readings, log => log.Id == item.Id, item) })) return;
+        ResetLog(item.BookId);
+        var draftCleared = SaveDraft(null);
+        RefreshViews(item.BookId);
+        SuggestStart(true);
+        var unlocked = achievements!.Rewards.Where(reward =>
+            reward.EarnedDate.HasValue && !previousRewards.Contains(reward.Milestone)).ToList();
+        var currentQuests = ReadingQuests.Calculate(readingDays, today, goals);
+        var title = data.Books.Single(book => book.Id == item.BookId).Title;
+        var feedback = new List<string> { $"已儲存《{title}》的閱讀紀錄" };
+        if (!previousQuests.DailyComplete && currentQuests.DailyComplete) feedback.Add("今日任務完成");
+        if (!previousQuests.WeeklyComplete && currentQuests.WeeklyComplete) feedback.Add("本週任務完成");
+        if (unlocked.Count > 0)
+            feedback.Add($"解鎖 {string.Join("、", unlocked.Select(reward => reward.Milestone.Label))} 里程碑，獲得 {unlocked.Sum(reward => reward.Milestone.Points)} 點");
+        var badges = categoryBadges.Where(badge => badge.Earned && !previousBadges.Contains(badge.Name)).Select(badge => badge.Name).ToList();
+        if (badges.Count > 0) feedback.Add($"解鎖徽章：{string.Join("、", badges)}");
+        if (!draftCleared) feedback.Add("舊草稿無法清除");
+        SetStatus(string.Join(" · ", feedback));
     }
 
     private void EditLog(object sender, RoutedEventArgs e)
     {
+        if (pendingDraft is not null)
+        {
+            SetStatus("請先還原或捨棄上次的草稿。", true);
+            return;
+        }
         if (LogList.SelectedItem is not LogRow row) return;
         var item = row.Item;
         refreshing = true;
+        liveReading = false;
         logEdit = item.Id;
         LogHeading.Text = "編輯閱讀紀錄";
         CancelLog.Content = "取消編輯";
@@ -250,6 +353,7 @@ public partial class MainWindow : FluentWindow
         Notes.Text = item.Notes;
         refreshing = false;
         UpdateLogDetails();
+        QueueDraftSave();
         BookChoice.Focus();
     }
 
@@ -262,6 +366,7 @@ public partial class MainWindow : FluentWindow
     private void ResetLog(string? bookId)
     {
         refreshing = true;
+        liveReading = false;
         logEdit = null;
         suggestedStart = "";
         LogHeading.Text = "新增閱讀紀錄";
@@ -277,24 +382,42 @@ public partial class MainWindow : FluentWindow
         SuggestStart(true);
     }
 
-    private void BookChoiceChanged(object sender, SelectionChangedEventArgs e) => SuggestStart(true);
-    private void LogDateChanged(object sender, SelectionChangedEventArgs e) => SuggestStart(false);
-    private void LogFieldsChanged(object sender, TextChangedEventArgs e) => UpdateLogDetails();
-
-    private int? ResumePage()
+    private void BookChoiceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (BookChoice.SelectedItem is not Book book) return null;
-        var throughDate = LogDate.SelectedDate ?? DateTime.Today;
+        SuggestStart(true);
+        QueueDraftSave();
+    }
+
+    private void LogDateChanged(object sender, SelectionChangedEventArgs e)
+    {
+        SuggestStart(false);
+        QueueDraftSave();
+    }
+
+    private void LogFieldsChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateLogDetails();
+        QueueDraftSave();
+    }
+
+    private int? ResumePage(Book? book, DateTime throughDate)
+    {
+        if (book is null) return null;
         return data.Readings.Where(item => item.BookId == book.Id && item.Date <= throughDate && item.EndPage.HasValue)
             .Reverse().OrderByDescending(item => item.Date).FirstOrDefault()?.EndPage;
     }
+
+    private static bool IsResumeComplete(Book? book, int? page) =>
+        book?.TotalPages is int total && page >= total;
 
     private void SuggestStart(bool replace)
     {
         if (!ready || refreshing) return;
         if (logEdit is null)
         {
-            var next = ResumePage()?.ToString() ?? "";
+            var book = BookChoice.SelectedItem as Book;
+            var page = ResumePage(book, LogDate.SelectedDate ?? DateTime.Today);
+            var next = IsResumeComplete(book, page) ? "" : page?.ToString() ?? "";
             var replaceValue = replace || FirstPage.Text == suggestedStart;
             suggestedStart = next;
             if (replaceValue) FirstPage.Text = next;
@@ -305,15 +428,20 @@ public partial class MainWindow : FluentWindow
     private void UpdateLogDetails()
     {
         if (!ready || refreshing) return;
-        if (BookChoice.SelectedItem is Book book)
+        var book = BookChoice.SelectedItem as Book;
+        var resumePage = ResumePage(book, LogDate.SelectedDate ?? DateTime.Today);
+        var completed = IsResumeComplete(book, resumePage);
+        if (book is not null)
         {
-            var description = string.Join(" · ", new[] { book.Author, book.TotalPages is int total ? $"全書 {total} 頁" : "" }
+            var pageDetail = completed ? $"這本已讀完（第 {resumePage} 頁）" :
+                book.TotalPages is int total ? $"全書 {total} 頁" : "";
+            var description = string.Join(" · ", new[] { book.Author, pageDetail }
                 .Where(item => item.Length > 0));
             BookDetail.Text = description;
         }
         else BookDetail.Text = data.Books.Count == 0 ? "請先到書庫新增一本書。" : "從書庫選擇一本書";
         var notes = new List<string>();
-        if (logEdit is null && ResumePage() is int page) notes.Add($"上次停在第 {page} 頁");
+        if (logEdit is null && !completed && resumePage is int page) notes.Add($"上次停在第 {page} 頁");
         int? first = int.TryParse(FirstPage.Text, out var startPage) ? startPage : null;
         int? last = int.TryParse(LastPage.Text, out var endPage) ? endPage : null;
         var pages = ReadingDay.PagesInRange(first, last);
@@ -322,6 +450,12 @@ public partial class MainWindow : FluentWindow
         ResumeInfo.Visibility = ShowWhen(notes.Count > 0);
         var start = TryClock(Started.Text);
         var end = TryClock(Finished.Text);
+        var hasBook = book is not null;
+        StartReadingButton.IsEnabled = hasBook && !liveReading;
+        FinishReadingButton.IsEnabled = hasBook && start.HasValue;
+        UpdateContinueButton(book ?? continueBook);
+        PickStart.IsEnabled = PickFinish.IsEnabled = !liveReading;
+        Started.IsReadOnly = Finished.IsReadOnly = liveReading;
         var minutes = MinutesBetween(start, end);
         var date = LogDate.SelectedDate;
         var overnight = ReadingDay.IsOvernight(start, end);
@@ -340,16 +474,36 @@ public partial class MainWindow : FluentWindow
 
     private ReadingDraft? CaptureDraft()
     {
+        var bookId = (BookChoice.SelectedItem as Book)?.Id;
         if (logEdit is null && LastPage.Text.Length == 0 && Notes.Text.Length == 0 &&
             Started.Text.Length == 0 && Finished.Text.Length == 0 &&
             (FirstPage.Text.Length == 0 || FirstPage.Text == suggestedStart) &&
             LogDate.SelectedDate == DateTime.Today) return null;
-        return new ReadingDraft((BookChoice.SelectedItem as Book)?.Id, logEdit, LogDate.SelectedDate,
+        var draft = new ReadingDraft(bookId, logEdit, LogDate.SelectedDate,
             FirstPage.Text, LastPage.Text, Started.Text, Finished.Text, Notes.Text);
+        var saved = logEdit is null ? null : data.Readings.FirstOrDefault(item => item.Id == logEdit);
+        return saved is not null && draft == new ReadingDraft(saved.BookId, saved.Id, saved.Date,
+            saved.StartPage?.ToString() ?? "", saved.EndPage?.ToString() ?? "",
+            ClockText(saved.Started), ClockText(saved.Finished), saved.Notes) ? null : draft;
+    }
+
+    private void QueueDraftSave()
+    {
+        if (!ready || refreshing || !dataAvailable || pendingDraft is not null) return;
+        draftTimer.Stop();
+        draftTimer.Start();
+    }
+
+    private void AutoSaveDraft()
+    {
+        draftTimer.Stop();
+        if (!dataAvailable || pendingDraft is not null) return;
+        if (!SaveDraft(CaptureDraft())) SetStatus("無法自動保留草稿。請確認資料夾可寫入。", true);
     }
 
     private bool SaveDraft(ReadingDraft? draft)
     {
+        draftTimer.Stop();
         try
         {
             drafts.Save(draft);
@@ -361,28 +515,22 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private void RestoreDraft()
+    private void FindSavedDraft()
     {
         if (!dataAvailable) return;
         try
         {
             if (drafts.Load() is not { } draft) return;
-            refreshing = true;
-            logEdit = data.Readings.Any(item => item.Id == draft.LogId) ? draft.LogId : null;
-            LogHeading.Text = logEdit is null ? "新增閱讀紀錄" : "編輯閱讀紀錄";
-            CancelLog.Content = logEdit is null ? "捨棄草稿" : "取消編輯";
-            CancelLog.Visibility = Visibility.Visible;
-            BookChoice.SelectedItem = data.Books.FirstOrDefault(book => book.Id == draft.BookId);
-            LogDate.SelectedDate = draft.Date;
-            FirstPage.Text = draft.FirstPage;
-            LastPage.Text = draft.LastPage;
-            Started.Text = draft.Started;
-            Finished.Text = draft.Finished;
-            Notes.Text = draft.Notes;
-            refreshing = false;
+            var book = data.Books.FirstOrDefault(item => item.Id == draft.BookId);
+            var first = int.TryParse(draft.FirstPage, out var startPage) && startPage > 0 ? (int?)startPage : null;
+            var last = int.TryParse(draft.LastPage, out var endPage) && endPage > 0 ? (int?)endPage : null;
+            var pages = first.HasValue && last.HasValue && first != last ? $"第 {first}–{last} 頁" :
+                (first ?? last) is int page ? $"第 {page} 頁" : "";
+            DraftSummary.Text = $"上次有未儲存的草稿：{(book is null ? "書籍未選或已不存在" : $"《{book.Title}》")}{pages}（{File.GetLastWriteTime(DraftPath):M/d HH:mm}）";
+            pendingDraft = draft;
+            DraftBanner.Visibility = Visibility.Visible;
+            LogEditor.IsEnabled = false;
             ShowPage("logs");
-            UpdateLogDetails();
-            SetStatus("已恢復上次未儲存的閱讀草稿。");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -390,14 +538,61 @@ public partial class MainWindow : FluentWindow
         }
     }
 
+    private void AcceptDraft(object sender, RoutedEventArgs e)
+    {
+        if (pendingDraft is not { } draft) return;
+        refreshing = true;
+        logEdit = data.Readings.Any(item => item.Id == draft.LogId) ? draft.LogId : null;
+        LogHeading.Text = logEdit is null ? "新增閱讀紀錄" : "編輯閱讀紀錄";
+        CancelLog.Content = logEdit is null ? "捨棄草稿" : "取消編輯";
+        CancelLog.Visibility = Visibility.Visible;
+        BookChoice.SelectedItem = data.Books.FirstOrDefault(book => book.Id == draft.BookId);
+        LogDate.SelectedDate = draft.Date;
+        FirstPage.Text = draft.FirstPage;
+        LastPage.Text = draft.LastPage;
+        Started.Text = draft.Started;
+        Finished.Text = draft.Finished;
+        Notes.Text = draft.Notes;
+        refreshing = false;
+        CloseDraftBanner();
+        ShowPage("logs");
+        UpdateLogDetails();
+        SetStatus("已恢復上次未儲存的閱讀草稿。");
+    }
+
+    private void DiscardDraft(object sender, RoutedEventArgs e)
+    {
+        if (!SaveDraft(null))
+        {
+            SetStatus("無法清除本機草稿。請確認資料夾可寫入。", true);
+            return;
+        }
+        CloseDraftBanner();
+        SetStatus("已捨棄上次的草稿。");
+    }
+
+    private void CloseDraftBanner()
+    {
+        pendingDraft = null;
+        DraftBanner.Visibility = Visibility.Collapsed;
+        LogEditor.IsEnabled = true;
+    }
+
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
         if (e.Cancel) return;
-        if (dataAvailable && !SaveDraft(CaptureDraft()))
+        if (dataAvailable && pendingDraft is null && !SaveDraft(CaptureDraft()))
         {
             e.Cancel = true;
             SetStatus("草稿無法存到目前的資料夾。請先保留視窗，或檢查資料夾寫入權限。", true);
+            return;
+        }
+        if (!quitRequested && reminder is { Enabled: true, MinimizeOnClose: true })
+        {
+            e.Cancel = true;
+            WindowState = WindowState.Minimized;
+            SetStatus($"已最小化。小書籤會在每日 {ReminderTimeText()} 提醒。");
             return;
         }
         reminderTimer.Stop();
@@ -425,15 +620,17 @@ public partial class MainWindow : FluentWindow
             SetStatus("提醒設定無法讀取，已使用預設時間 20:00。", true);
         }
         ReminderEnabled.IsChecked = reminder.Enabled;
+        KeepReminderOpen.IsChecked = reminder.MinimizeOnClose;
         PickReminder.Content = ReminderTimeText();
         UpdateReminderTimer();
     }
 
-    private bool SaveReminder()
+    private bool SaveReminder(bool userInitiated = true)
     {
         try
         {
             reminderFile.Save(reminder);
+            if (userInitiated) ErrorBanner.Visibility = Visibility.Collapsed;
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -457,20 +654,35 @@ public partial class MainWindow : FluentWindow
     private void CheckReminder(DateTime now)
     {
         if (!reminder.Enabled || now.TimeOfDay.TotalMinutes < reminder.MinutesAfterMidnight ||
-            reminder.LastShown == now.Date || ReadingQuests.Calculate(readingDays, now.Date).DailyComplete) return;
+            reminder.LastShown == now.Date || ReadingQuests.Calculate(readingDays, now.Date, goals).DailyComplete) return;
         reminder = reminder with { LastShown = now.Date };
-        SaveReminder();
+        SaveReminder(userInitiated: false);
         OpenCompanion();
     }
 
-    private void ShowCompanion(object sender, RoutedEventArgs e) => OpenCompanion();
+    private void ShowCompanion(object sender, RoutedEventArgs e) => OpenCompanion("這是測試提醒，點一下就能回到閱讀紀錄。");
 
-    private void OpenCompanion()
+    private void MinimizePreferenceChanged(object sender, RoutedEventArgs e)
+    {
+        if (!ready || reminder.MinimizeOnClose == (KeepReminderOpen.IsChecked == true)) return;
+        reminder = reminder with { MinimizeOnClose = KeepReminderOpen.IsChecked == true };
+        if (SaveReminder())
+            SetStatus(reminder.MinimizeOnClose ? "啟用每日提醒時，關閉視窗會改為最小化。" : "關閉視窗時會結束程式。");
+    }
+
+    private void QuitProgram(object sender, RoutedEventArgs e)
+    {
+        quitRequested = true;
+        Close();
+        quitRequested = false;
+    }
+
+    private void OpenCompanion(string? message = null)
     {
         if (companion is { IsVisible: true }) return;
-        var quest = ReadingQuests.Calculate(readingDays, DateTime.Today);
-        var message = quest.DailyComplete ? "今天的閱讀任務已完成！" :
-            $"今天再讀 {ReadingQuests.DailyTarget - quest.TodayMinutes} 分鐘，就完成任務。";
+        var quest = ReadingQuests.Calculate(readingDays, DateTime.Today, goals);
+        message ??= quest.DailyComplete ? "今天的閱讀任務已完成！" :
+            $"今天再讀 {goals.DailyMinutes - quest.TodayMinutes} 分鐘，就完成任務。";
         companion = new ReadingCompanion(message, () =>
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -483,11 +695,37 @@ public partial class MainWindow : FluentWindow
 
     private void StartNow(object sender, RoutedEventArgs e)
     {
+        if (liveReading || BookChoice.SelectedItem is not Book) return;
         var now = DateTime.Now;
         if (logEdit is null) LogDate.SelectedDate = now.Date;
+        liveReading = true;
+        Finished.Clear();
         Started.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        UpdateLogDetails();
+        FinishReadingButton.Focus();
     }
-    private void FinishNow(object sender, RoutedEventArgs e) => Finished.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+    private void FinishNow(object sender, RoutedEventArgs e)
+    {
+        if (BookChoice.SelectedItem is not Book book)
+        {
+            SetStatus("請先選一本書。", true);
+            BookChoice.Focus();
+            return;
+        }
+        if (TryClock(Started.Text) is null)
+        {
+            SetStatus("請先填開始時間，再結束閱讀。", true);
+            Started.Focus();
+            return;
+        }
+        liveReading = false;
+        Finished.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        UpdateLogDetails();
+        var dialog = new FinishReadingDialog(book.Title, LastPage.Text, ReadLog) { Owner = this };
+        var confirmed = dialog.ShowDialog() == true;
+        LastPage.Text = dialog.EndPageText;
+        if (confirmed && dialog.Record is { } record) StoreReading(record);
+    }
 
     private static string[] TimeChoices(int count) => Enumerable.Range(0, count)
         .Select(value => value.ToString("00", CultureInfo.InvariantCulture)).ToArray();
@@ -503,8 +741,6 @@ public partial class MainWindow : FluentWindow
         TimeMinutes.SelectedIndex = value.Minutes;
         TimePickerTitle.Text = selectingReminder ? "選擇每日提醒時間" : button == PickStart ? "選擇開始時間" : "選擇結束時間";
         TimePickerClear.Visibility = ShowWhen(!selectingReminder);
-        TimePickerPopup.Placement = selectingReminder ? System.Windows.Controls.Primitives.PlacementMode.Top :
-            System.Windows.Controls.Primitives.PlacementMode.Bottom;
         TimePickerPopup.PlacementTarget = button;
         TimePickerPopup.IsOpen = true;
     }
@@ -590,30 +826,79 @@ public partial class MainWindow : FluentWindow
             .Where(item => item.Date <= DateTime.Today && inProgress.ContainsKey(item.BookId))
             .OrderByDescending(item => item.Date).FirstOrDefault();
         continueBook = recent is null ? null : inProgress[recent.BookId];
-        continuePage = recent is null ? null : data.Readings.AsEnumerable().Reverse()
-            .Where(item => item.BookId == recent.BookId && item.Date <= DateTime.Today && item.EndPage.HasValue)
-            .OrderByDescending(item => item.Date).FirstOrDefault()?.EndPage;
+    }
+
+    private void RestoreReadingGoals()
+    {
+        try
+        {
+            if (goalsFile.Load() is not { } saved) return;
+            if (saved.IsValid)
+            {
+                goals = saved;
+                RenderQuests();
+            }
+            else SetStatus("閱讀目標超出範圍，已使用預設值。", true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            SetStatus("無法讀取閱讀目標，已使用預設值。", true);
+        }
+    }
+
+    private void EditReadingGoals(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ReadingGoalsDialog(goals) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Goals is not { } updated || updated == goals) return;
+        try
+        {
+            goalsFile.Save(updated);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SetStatus("無法儲存閱讀目標。請確認目前資料夾可以寫入。", true);
+            return;
+        }
+        goals = updated;
+        RenderQuests();
+        ErrorBanner.Visibility = Visibility.Collapsed;
+        SetStatus($"閱讀目標已更新：每日 {goals.DailyMinutes} 分鐘、每週 {goals.WeeklyDays} 天。");
     }
 
     private void RenderQuests()
     {
-        var quests = ReadingQuests.Calculate(readingDays, DateTime.Today);
-        DailyQuestBar.Maximum = ReadingQuests.DailyTarget;
+        var quests = ReadingQuests.Calculate(readingDays, DateTime.Today, goals);
+        DailyQuestLabel.Text = $"今日讀 {goals.DailyMinutes} 分鐘";
+        WeeklyQuestLabel.Text = $"本週讀 {goals.WeeklyDays} 天";
+        DailyQuestBar.Maximum = goals.DailyMinutes;
         DailyQuestBar.Value = quests.TodayMinutes;
         DailyQuestText.Text = quests.DailyComplete ? $"已讀 {quests.TodayMinutes:N0} 分鐘 · 已完成" :
-            $"{quests.TodayMinutes:N0}／{ReadingQuests.DailyTarget} 分鐘";
-        WeeklyQuestBar.Maximum = ReadingQuests.WeeklyTarget;
+            $"{quests.TodayMinutes:N0}／{goals.DailyMinutes} 分鐘";
+        WeeklyQuestBar.Maximum = goals.WeeklyDays;
         WeeklyQuestBar.Value = quests.WeekDays;
         WeeklyQuestText.Text = quests.WeeklyComplete ? $"已讀 {quests.WeekDays} 天 · 已完成" :
-            $"{quests.WeekDays}／{ReadingQuests.WeeklyTarget} 天";
-        ContinueRow.Visibility = ShowWhen(continueBook is not null);
-        ContinueText.Text = continueBook is null ? "" : $"上次閱讀《{continueBook.Title}》" +
-            (continuePage is int page ? $" · 第 {page} 頁" : "");
+            $"{quests.WeekDays}／{goals.WeeklyDays} 天";
+    }
+
+    private void UpdateContinueButton(Book? book)
+    {
+        var page = ResumePage(book, DateTime.Today);
+        var completed = IsResumeComplete(book, page);
+        ContinueButton.Visibility = ShowWhen(book is not null);
+        ContinueButton.IsEnabled = book is not null && !completed && !liveReading;
+        ContinueButton.ToolTip = book is null ? null : completed ? "這本已讀完" :
+            page.HasValue ? $"上次閱讀《{book.Title}》 · 第 {page} 頁" : $"開始閱讀《{book.Title}》";
     }
 
     private void ContinueReading(object sender, RoutedEventArgs e)
     {
-        if (continueBook is null) return;
+        if (pendingDraft is not null)
+        {
+            SetStatus("請先還原或捨棄上次的草稿。", true);
+            return;
+        }
+        var book = BookChoice.SelectedItem as Book ?? continueBook;
+        if (book is null || IsResumeComplete(book, ResumePage(book, DateTime.Today))) return;
         if (logEdit is not null || LastPage.Text.Length > 0 || Notes.Text.Length > 0 ||
             Started.Text.Length > 0 || Finished.Text.Length > 0 ||
             (FirstPage.Text.Length > 0 && FirstPage.Text != suggestedStart))
@@ -621,7 +906,7 @@ public partial class MainWindow : FluentWindow
             SetStatus("這裡有正在編輯的紀錄。請先儲存，再接續上次的書。", true);
             return;
         }
-        BookChoice.SelectedItem = continueBook;
+        BookChoice.SelectedItem = book;
         StartNow(sender, e);
         SuggestStart(true);
         LastPage.BringIntoView();
@@ -750,11 +1035,23 @@ public partial class MainWindow : FluentWindow
         StatsMinutes.Text = $"共 {statistics.TotalMinutes:N0} 分鐘";
         StatsPages.Text = $"共 {PageText(statistics.TotalPages)} 頁";
         StatsDays.Text = $"閱讀 {statistics.ActiveDays} 天";
+        var hasReadings = statistics.ActiveDays > 0;
+        StatsEmptyMessage.Text = $"{(statsWeekly ? "本週" : "本月")}還沒有閱讀紀錄，讀完記一筆就會出現曲線";
+        StatsEmpty.Visibility = ShowWhen(!hasReadings);
+        StatsChart.Visibility = StatsPointPanel.Visibility = ShowWhen(hasReadings);
+        var increases = new List<string>();
+        var decreases = new List<string>();
+        if (statistics.MinutesChange > 0) increases.Add($"{statistics.MinutesChange:N0} 分鐘");
+        if (statistics.MinutesChange < 0) decreases.Add($"{-statistics.MinutesChange:N0} 分鐘");
+        if (statistics.PagesChange > 0) increases.Add($"{PageText(statistics.PagesChange)} 頁");
+        if (statistics.PagesChange < 0) decreases.Add($"{PageText(-statistics.PagesChange)} 頁");
         var changes = new List<string>();
-        if (statistics.MinutesChange > 0) changes.Add($"{statistics.MinutesChange:N0} 分鐘");
-        if (statistics.PagesChange > 0) changes.Add($"{PageText(statistics.PagesChange)} 頁");
+        if (increases.Count > 0) changes.Add($"多讀了 {string.Join("、", increases)}");
+        if (decreases.Count > 0) changes.Add($"少讀了 {string.Join("、", decreases)}");
         GrowthBanner.Visibility = ShowWhen(changes.Count > 0);
-        GrowthMessage.Text = $"前 {statistics.ComparisonDays} 天比{(statsWeekly ? "上週" : "上月")}同期多讀了{string.Join("、", changes)}。繼續保持！";
+        GrowthBanner.Background = decreases.Count > 0 ? Brushes.WhiteSmoke : Brush("Tint");
+        GrowthMessage.Foreground = decreases.Count > 0 ? Brushes.DimGray : Brush("Accent");
+        GrowthMessage.Text = $"前 {statistics.ComparisonDays} 天比{(statsWeekly ? "上週" : "上月")}同期{string.Join("，", changes)}。";
         StatsCoverage.Text = "跨日紀錄按兩天的閱讀時間分攤分鐘與頁數。" + (statistics.UntimedSessions > 0
             ? $"另有 {statistics.UntimedSessions} 筆未填時間，仍計入閱讀天數及已填頁數。" : "");
         StatsLevel.Text = $"Lv.{statistics.LevelIndex + 1} {statistics.LevelName}";
@@ -792,6 +1089,12 @@ public partial class MainWindow : FluentWindow
 
     private void DrawStatistics()
     {
+        if (statistics?.ActiveDays == 0)
+        {
+            StatsChart.Children.Clear();
+            statsMarker = null;
+            return;
+        }
         if (statistics is not { } stats || StatsChart.ActualWidth < 140 || StatsChart.ActualHeight < 80) return;
         var width = StatsChart.ActualWidth - ChartLeft - ChartRight;
         var height = StatsChart.ActualHeight - ChartTop - ChartBottom;
@@ -851,7 +1154,7 @@ public partial class MainWindow : FluentWindow
 
     private void UpdateStatsPoint()
     {
-        if (statistics is not { } stats) return;
+        if (statistics is not { ActiveDays: > 0 } stats) return;
         var day = stats.Days[statsSelectedDay];
         StatsPoint.Text = $"{day.Date:M/d}　當日 {day.Minutes:N0} 分鐘、{PageText(day.Pages)} 頁　·　" +
             $"累積 {day.CumulativeMinutes:N0} 分鐘、{PageText(day.CumulativePages)} 頁";
@@ -997,11 +1300,22 @@ public partial class MainWindow : FluentWindow
         {
             store.Save(pending);
             data = pending;
+            WorkbookStatus.Text = $"{DateTime.Now:HH:mm} 已儲存 Excel（已備份）";
+            ErrorBanner.Visibility = Visibility.Collapsed;
             return true;
         }
         catch (Exception exception)
         {
-            SetStatus("儲存失敗。若 Excel 正開著，請關閉後重試。 " + exception.Message, true);
+            WorkbookStatus.Text = $"{DateTime.Now:HH:mm} Excel 儲存失敗";
+            var message = exception switch
+            {
+                WorkbookChangedException => "存檔失敗：Excel 檔案已被外部修改。請先保留目前填寫的內容，重新開啟程式讀取最新資料。",
+                IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) } =>
+                    "存檔失敗：ReadingRecord.xlsx 正被其他程式開啟。請關閉 Excel 或其他開啟此檔案的程式，再按一次儲存，剛剛填的內容還在。",
+                UnauthorizedAccessException => "存檔失敗：無法寫入 Excel 檔案。請確認資料夾和檔案可以寫入，再按一次儲存。",
+                _ => "存檔失敗：無法更新 Excel 檔案。請確認 Excel 已關閉且資料夾可以寫入，再按一次儲存。"
+            };
+            SetStatus(message, true);
             return false;
         }
     }
@@ -1009,8 +1323,13 @@ public partial class MainWindow : FluentWindow
     private void SetStatus(string text, bool error = false)
     {
         Status.Text = text;
-        Status.Foreground = error ? Brushes.Firebrick : Brush("Accent");
+        Status.Visibility = ShowWhen(!error);
+        if (!error) return;
+        ErrorMessage.Text = text;
+        ErrorBanner.Visibility = Visibility.Visible;
     }
+
+    private void DismissError(object sender, RoutedEventArgs e) => ErrorBanner.Visibility = Visibility.Collapsed;
 
     private void WindowKeyDown(object sender, KeyEventArgs e)
     {
@@ -1061,7 +1380,10 @@ public partial class MainWindow : FluentWindow
         public string PageLabel => Item.StartPage.HasValue && Item.EndPage.HasValue
             ? $"{Item.StartPage}–{Item.EndPage}" : (Item.EndPage ?? Item.StartPage)?.ToString() ?? "—";
         public int? Minutes => Item.Minutes;
+        public string MinutesLabel => Minutes?.ToString() ?? "—";
     }
+
+    private sealed record LogCategoryOption(string? Key, string Label);
 
     private sealed record ProgressRow(Book Book, int Farthest)
     {

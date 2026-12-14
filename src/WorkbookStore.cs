@@ -15,6 +15,8 @@ internal sealed record Reading(string Id, string BookId, DateTime Date, int? Sta
 
 internal sealed record Library(List<Book> Books, List<Reading> Readings);
 
+internal sealed class WorkbookChangedException : IOException;
+
 internal sealed class WorkbookStore(string path)
 {
     private const string BooksSheet = "書庫";
@@ -125,7 +127,7 @@ internal sealed class WorkbookStore(string path)
         var current = Fingerprint();
         if ((revision is null) != (current is null) ||
             (revision is not null && current is not null && !revision.SequenceEqual(current)))
-            throw new IOException("Excel 已在其他地方修改。請重新開啟程式，讀取最新版後再修改。");
+            throw new WorkbookChangedException();
     }
 
     private byte[]? Fingerprint() => File.Exists(path) ? Fingerprint(path) : null;
